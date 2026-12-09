@@ -29,7 +29,7 @@ jobs:
           install-mold: 'true'
           install-clang-lld: 'true'
       - name: Setup uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e
       - name: Install the generated-project toolchain
         # The template tests run generated `make` targets whose capability
         # preflight never installs anything. Render the template's own default
