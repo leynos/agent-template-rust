@@ -22,14 +22,17 @@ metadata used in the generated `Cargo.toml`:
 - `package_description` becomes `[package].description`.
 - `repository_url` becomes `[package].repository` and is used by generated
   app projects for cargo-binstall release URLs.
-- `homepage_url` becomes `[package].homepage`.
+- `homepage_url` becomes `[package].homepage`. It defaults to empty, and a value
+  equal to the repository URL is also omitted, because cargo warns that a
+  homepage identical to the repository is redundant.
 - `package_keywords` becomes `[package].keywords`.
 - `crates_io_categories` is a multiselect of crates.io category slugs,
   including subcategories such as `development-tools::testing`, capped at the
   five that crates.io allows. It becomes `[package].categories`. The choices
   are copied from the crates.io `categories.toml`; `copier.yaml` records the
   source and date. It replaces the comma-separated `package_categories` answer;
-  see the [0.7.0 migration guide](migrations/0.7.0.md).
+  see the [0.7.0 migration guide](migrations/0.7.0.md). Generated projects now
+  record their answers in `.copier-answers.yml`, so `copier update` can work.
 - `rust_nightly_date` selects the pinned nightly toolchain date. It defaults to
   the most recent Thursday in UTC, today included, which is the dated nightly
   that the generated Dependabot configuration also tracks.

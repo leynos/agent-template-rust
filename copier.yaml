@@ -17,8 +17,10 @@ _message_after_copy: |
 
   Next steps:
     cd {{ _copier_conf.dst_path }}
-    git init && git add -A    # The spelling gate enumerates tracked files
-    make all                  # Run formatting, linting, tests, and spelling
+    # Created with `git fafo`? Git is already set up and pushed; skip the next line.
+    git init && git add -A      # The spelling gate enumerates tracked files
+    make install-build-tools    # Install the pinned toolchain components and build tools
+    make all                    # Run formatting, linting, tests, and spelling
 
   Happy coding!
 
@@ -65,8 +67,11 @@ github_repository:
 
 homepage_url:
   type: str
-  default: '{{ repository_url }}'
-  help: 'Homepage URL for Cargo.toml metadata'
+  default: ''
+  help: >-
+    Homepage URL for Cargo.toml metadata. Leave empty to omit it; a value equal
+    to the repository URL is also omitted, because cargo warns that it is
+    redundant.
   placeholder: 'e.g. https://example.com/my-awesome-tool'
 
 package_keywords:
@@ -75,11 +80,8 @@ package_keywords:
   help: 'Comma-separated crates.io keywords, up to five'
   placeholder: 'e.g. cli,automation,tooling'
 
-# Earlier template versions asked for `package_categories`, a comma-separated
-# string. That answer is not valid for a multiselect, and Copier silently
-# replaces an invalid previous answer with the default on `copier update`. This
-# question therefore has a new name, and its default carries the legacy answer
-# over; see docs/migrations/0.7.0.md.
+# This replaces the comma-separated `package_categories` string of earlier
+# versions; see docs/migrations/0.7.0.md.
 #
 # The choices are the crates.io category slugs from the crates.io repository's
 # src/boot/categories.toml (last changed 2026-05-18, commit
@@ -194,9 +196,8 @@ crates_io_categories:
     - web-programming::http-client
     - web-programming::http-server
     - web-programming::websocket
-  default: >-
-    {{ ((package_categories | default('development-tools')).split(',')
-    | map('trim') | reject('equalto', '') | list) | tojson }}
+  default:
+    - development-tools
   help: 'crates.io categories (choose up to five)'
   validator: >-
     {% if crates_io_categories | length > 5 %}

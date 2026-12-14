@@ -11,7 +11,10 @@ The template requires **Copier 9.0** or later to avoid incompatibilities.
 1. Install Copier 9.0 or later: `pip install copier`.
 2. Run `copier copy gh:leynos/agent-template-rust <destination>`.
 3. Fill in the prompts for project, crate, license, and nightly toolchain date.
-4. Change into the created directory and start coding.
+4. Change into the created directory and follow the printed steps: initialize
+   Git (skip this if you created the project with `git fafo`, which has already
+   done it), run `make install-build-tools`, then run `make all`.
+5. Start coding.
 
 ## What you get
 

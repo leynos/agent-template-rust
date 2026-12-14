@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 import tomllib
+import yaml
 from freezegun import freeze_time
 from pytest_copier.plugin import CopierFixture
 
@@ -238,21 +239,49 @@ def test_categories_reject_an_unknown_slug(
         )
 
 
-def test_legacy_comma_separated_answer_carries_over(
-    tmp_path: Path, copier: CopierFixture
-) -> None:
-    """An earlier template's `package_categories` answer seeds the new default.
+def _manifest(project: Path) -> dict[str, object]:
+    """Return the rendered manifest's `[package]` table."""
+    manifest = tomllib.loads((project / "Cargo.toml").read_text("utf-8"))
+    return dict(manifest["package"])
 
-    `copier update` supplies the stored legacy answer to the new question's
-    default, so the comma-separated string becomes the preselected list.
-    """
+
+@pytest.mark.parametrize(
+    ("answers", "expect_homepage"),
+    [
+        ({}, False),
+        ({"homepage_url": "https://github.com/example/homepage_case"}, False),
+        ({"homepage_url": "https://example.com/homepage_case"}, True),
+    ],
+    ids=["default", "same-as-repository", "different"],
+)
+def test_homepage_is_set_only_when_it_differs_from_the_repository(
+    tmp_path: Path,
+    copier: CopierFixture,
+    answers: dict[str, str],
+    expect_homepage: bool,
+) -> None:
+    """Cargo warns on a redundant homepage, so the template never renders one."""
     project = copier.copy(
         tmp_path,
-        project_name="LegacyCategories",
-        package_name="legacy_categories",
-        package_categories="command-line-utilities, development-tools",
+        project_name="HomepageCase",
+        package_name="homepage_case",
+        repository_url="https://github.com/example/homepage_case",
+        **answers,
     )
-    assert _categories(project.path) == [
-        "command-line-utilities",
-        "development-tools",
-    ]
+    assert ("homepage" in _manifest(project.path)) is expect_homepage
+
+
+def test_rendered_project_records_the_copier_answers(
+    tmp_path: Path, copier: CopierFixture
+) -> None:
+    """The answers file exists and holds the answers, so `copier update` works."""
+    project = copier.copy(
+        tmp_path,
+        project_name="AnswersCase",
+        package_name="answers_case",
+        crates_io_categories=["development-tools::testing"],
+    )
+    answers = yaml.safe_load((project / ".copier-answers.yml").read_text("utf-8"))
+    assert answers["package_name"] == "answers_case"
+    assert answers["crates_io_categories"] == ["development-tools::testing"]
+    assert "_src_path" in answers

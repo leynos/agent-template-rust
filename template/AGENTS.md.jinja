@@ -233,7 +233,8 @@ cloned only on insertion, and error context is built lazily. See
 - Respect `POLONIUS-REFUSED(...)` tags. Polonius does not relax aliasing,
   suspension-point, lock-boundary, or thread-boundary constraints.
 - Verify new borrow-sensitive code with the project toolchain and classify it
-  with and without `-Zpolonius=off` as described in `docs/polonius.md`.
+  under the supported nightly and under stable Cargo as described in
+  `docs/polonius.md`.
 
 {% endif -%}
 - Run `make check-fmt`, `make lint`, `make test`, `make test-ui`, and

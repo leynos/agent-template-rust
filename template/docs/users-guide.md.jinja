@@ -5,12 +5,14 @@ the template.
 
 ## First Steps After Rendering
 
-Initialize version control and stage the rendered files before running any gate:
+Initialize version control and stage the rendered files, then install the
+pinned toolchain and build tools, before running any gate:
 
 ```sh
-git init
-git add -A
-make all
+# Created with `git fafo`? Git is already set up and pushed; skip the next line.
+git init && git add -A      # The spelling gate enumerates tracked files
+make install-build-tools    # Install the pinned toolchain components and build tools
+make all                    # Run formatting, linting, tests, and spelling
 ```
 
 The spelling gate enumerates its inputs with `git ls-files`, so `make all`,

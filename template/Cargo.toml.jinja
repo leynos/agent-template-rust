@@ -6,7 +6,9 @@ edition = "2024"
 description = "{{ package_description }}"
 license = "ISC"
 repository = "{{ repository_url }}"
+{% if homepage_url and homepage_url != repository_url -%}
 homepage = "{{ homepage_url }}"
+{% endif -%}
 readme = "README.md"
 keywords = [{% for keyword in package_keyword_values %}"{{ keyword }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 categories = [{% for category in crates_io_categories %}"{{ category }}"{% if not loop.last %}, {% endif %}{% endfor %}]

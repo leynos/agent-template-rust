@@ -46,8 +46,8 @@ the Copier validator rejects an earlier date. A disabled project is not forced
 off the analysis on a recent nightly; its release builds still use stable
 Cargo, which is the NLL gate. `-D warnings` is independent of the answer and is
 present in every CI and coverage configuration. The Polonius policy document
-classifies borrow-sensitive code under NLL with `-Zpolonius=off`, because an
-omitted flag is no longer an NLL control.
+classifies borrow-sensitive code under NLL by building it with stable Cargo,
+because an omitted flag is no longer an NLL control on a recent nightly.
 
 ## Risks
 

@@ -421,7 +421,7 @@ def assert_polonius_toolchain_contracts(
         assert "Polonius alpha" in rust_toolchain
         assert polonius_doc is not None
         assert POLONIUS_DEFAULT_NIGHTLY in polonius_doc
-        assert "-Zpolonius=off" in polonius_doc
+        assert "+stable" in polonius_doc
         for surface in (
             agents,
             readme,

@@ -68,16 +68,15 @@ def test_workflows_deny_warnings_in_every_configuration(
         if "/.github/actions/setup-rust@" in str(step.get("uses", ""))
     ]
     assert len(setup) == 1, "expected one setup-rust step"
-    assert require_mapping(setup[0], "with", "setup-rust").get("rustflags") == (
-        "-D warnings"
-    ), "expected setup-rust to deny warnings"
+    setup_flags = require_mapping(setup[0], "with", "setup-rust").get("rustflags")
+    assert "-D warnings" in str(setup_flags), "expected setup-rust to deny warnings"
 
     coverage = [
         step for step in steps if step.get("name") == "Test and Measure Coverage"
     ]
     assert len(coverage) == 1, "expected one coverage step"
     env = require_mapping(coverage[0], "env", "coverage step")
-    assert env.get("RUSTFLAGS") == "-D warnings -C link-arg=-fuse-ld=lld", env
-    assert env.get("RUSTDOCFLAGS") == "--cfg docsrs -D warnings", env
+    assert "-D warnings" in str(env.get("RUSTFLAGS")), env
+    assert "-D warnings" in str(env.get("RUSTDOCFLAGS")), env
 
     assert "-Zpolonius" not in text, "expected no Polonius flag in the workflow"

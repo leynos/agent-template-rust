@@ -65,14 +65,13 @@ make typecheck
 make test
 ```
 
-Then classify the changed form under plain NLL by selecting it explicitly on
-the same pinned compiler, holding every other input fixed:
+Then classify the changed form under plain NLL by building it with stable
+Cargo, which has no Polonius analysis and no nightly flags:
 
 ```sh
-RUSTFLAGS=-Zpolonius=off cargo +nightly-{{ rust_nightly_date }} check --all-targets --all-features
+RUSTFLAGS= cargo +stable check --all-targets --all-features
 ```
 
-An omitted flag is not an NLL control, because the default changed. A failure
-with `-Zpolonius=off` establishes that the design genuinely requires Polonius;
-it does not make the supported build invalid. Run the complete behavioural
-suite under the normal configuration.
+A stable failure that the supported build passes establishes that the design
+genuinely requires Polonius; it does not make the supported build invalid. Run
+the complete behavioural suite under the normal configuration.
