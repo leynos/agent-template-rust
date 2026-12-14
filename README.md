@@ -11,7 +11,10 @@ The template requires **Copier 9.0** or later to avoid incompatibilities.
 1. Install Copier 9.0 or later: `pip install copier`.
 2. Run `copier copy gh:leynos/agent-template-rust <destination>`.
 3. Fill in the prompts for project, crate, license, and nightly toolchain date.
-4. Change into the created directory and start coding.
+4. Change into the created directory and follow the printed steps: initialize
+   Git (skip this if you created the project with `git fafo`, which has already
+   done it), run `make install-build-tools`, then run `make all`.
+5. Start coding.
 
 ## What you get
 
@@ -24,7 +27,7 @@ The template requires **Copier 9.0** or later to avoid incompatibilities.
   guidance that can be disabled for wider library compiler compatibility.
 - **Project metadata prompts** for repository URL, homepage, crates.io keywords,
   crates.io categories, nightly date, and optional Linux development target.
-- **Fast generated tooling** including Cranelift debug code generation, Linux
+- **Fast generated tooling** including Linux
   `mold` linking for development builds, cargo-nextest tests with a cargo-test
   fallback, Whitaker linting, and a lld-backed coverage target.
 - **Starter code** providing either a binary entry point or a library
@@ -53,8 +56,8 @@ linters run from the very first commit.
 
 Run the parent template tests through the repository `Makefile`. Run
 `make help` to list the available parent Makefile targets. The `test` target
-uses `uvx` to provide `pytest-copier`, `PyYAML`, `syrupy`, and `make-parser`
-without a manually managed virtual environment:
+uses `uvx` to provide `pytest-copier`, `PyYAML`, `syrupy`, `make-parser`, and
+`freezegun` without a manually managed virtual environment:
 
 ```bash
 make test
@@ -86,7 +89,8 @@ User-facing generated-project behaviour is documented in
 [`0.2.0 migration guide`](docs/migrations/0.2.0.md), the
 [`0.3.0 migration guide`](docs/migrations/0.3.0.md), the
 [`0.4.0 migration guide`](docs/migrations/0.4.0.md), the
-[`0.5.0 migration guide`](docs/migrations/0.5.0.md), and the
-[`0.6.0 migration guide`](docs/migrations/0.6.0.md). Parent-template
+[`0.5.0 migration guide`](docs/migrations/0.5.0.md), the
+[`0.6.0 migration guide`](docs/migrations/0.6.0.md), and the
+[`0.7.0 migration guide`](docs/migrations/0.7.0.md). Parent-template
 development requirements are documented in
 [`docs/developers-guide.md`](docs/developers-guide.md).

@@ -13,7 +13,10 @@ from tests.helpers.generated_files import (
     require_sequence,
 )
 
+# Polonius Alpha is the default from this nightly, so no flag selects it. The
+# flag must stay out of every rendered compile path.
 POLONIUS_FLAG = "-Zpolonius=next"
+POLONIUS_DEFAULT_NIGHTLY = "2026-08-06"
 RUSTFLAGS_PASSTHROUGH_REVISION = "1123a35f1cc7810f65bfffa5ea4c8b981d6c0090"
 _SETUP_RUST_USES_RE = re.compile(
     r"^leynos/shared-actions/\.github/actions/setup-rust@[0-9a-f]{40}$"
@@ -57,10 +60,10 @@ def _setup_rust_step(workflow: str, job_name: str) -> dict[str, Any]:
 def _assert_setup_rust_rustflags(
     workflow: str, job_name: str, *, enabled: bool
 ) -> None:
-    """Assert setup-rust receives the selected Polonius configuration."""
+    """Assert setup-rust receives `-D warnings` in every configuration."""
     setup = _setup_rust_step(workflow, job_name)
     setup_inputs = require_mapping(setup, "with", f"{job_name} setup-rust step")
-    expected = POLONIUS_FLAG if enabled else "-D warnings"
+    expected = "-D warnings"
     actual = setup_inputs.get("rustflags")
     assert actual == expected, (
         f"expected {job_name} setup-rust rustflags to be {expected!r}, got {actual!r}"
@@ -79,19 +82,15 @@ def _assert_rust_setup_log(workflow: str, job_name: str) -> None:
 
 
 def _assert_cargo_config(cargo_config: str, *, enabled: bool, dev_target: str) -> None:
-    """Assert Cargo's build and target rustflags retain Polonius as required."""
+    """Assert Cargo's rustflags carry no Polonius or Cranelift flag."""
     config = tomllib.loads(cargo_config)
     build_flags = config.get("build", {}).get("rustflags", [])
     rustdoc_flags = config.get("build", {}).get("rustdocflags", [])
-    assert (POLONIUS_FLAG in build_flags) is enabled, (
-        "expected build.rustflags Polonius state to match the Copier answer"
+    assert POLONIUS_FLAG not in build_flags, (
+        "expected build.rustflags to omit the Polonius flag: Alpha is the default"
     )
-    assert (POLONIUS_FLAG in rustdoc_flags) is enabled, (
-        "expected build.rustdocflags Polonius state to match the Copier answer"
-    )
-    assert "-Zcodegen-backend=cranelift" in build_flags, (
-        "expected development builds to select the Cranelift backend"
-    )
+    assert not rustdoc_flags, "expected no build.rustdocflags"
+    assert "cranelift" not in cargo_config, "expected LLVM to be the only backend"
     assert "-Zthreads=8" in build_flags, (
         "expected development builds to run the rustc frontend on eight threads"
     )
@@ -109,18 +108,16 @@ def _assert_cargo_config(cargo_config: str, *, enabled: bool, dev_target: str) -
         "expected the Linux cfg table to select the clang driver for mold"
     )
     target_flags = linux_table["rustflags"]
-    assert (POLONIUS_FLAG in target_flags) is enabled, (
-        "target rustflags override build.rustflags and must preserve the "
-        "selected Polonius state"
+    assert POLONIUS_FLAG not in target_flags, (
+        "expected the Linux target rustflags to omit the Polonius flag"
     )
     assert "-Clink-arg=-fuse-ld=mold" in target_flags, (
         "expected the Linux cfg table to select the mold linker"
     )
-    for repeated_flag in ("-Zthreads=8", "-Zcodegen-backend=cranelift"):
-        assert repeated_flag in target_flags, (
-            f"expected the Linux cfg table to repeat {repeated_flag!r}, because "
-            "a matching target table replaces build.rustflags"
-        )
+    assert "-Zthreads=8" in target_flags, (
+        "expected the Linux cfg table to repeat '-Zthreads=8', because a "
+        "matching target table replaces build.rustflags"
+    )
     assert set(config["target"]) == {'cfg(target_os = "linux")'}, (
         "expected the Linux cfg table to be the only target override, so every "
         "other target keeps its platform linker"
@@ -129,29 +126,26 @@ def _assert_cargo_config(cargo_config: str, *, enabled: bool, dev_target: str) -
 
 def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
     """Assert every generated compile path preserves the selected flag."""
-    expected_default = (
-        f"POLONIUS_FLAGS ?= {POLONIUS_FLAG}" if enabled else "POLONIUS_FLAGS ?="
-    )
-    assert expected_default in makefile
+    assert "POLONIUS_FLAGS" not in makefile, "expected no Polonius flag variable"
+    assert POLONIUS_FLAG not in makefile
+    assert "cranelift" not in makefile.lower(), "expected LLVM to be the only backend"
     assert (
-        "COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) "
-        "-C link-arg=$(COVERAGE_LINKER_FLAGS)"
-    ) in makefile, "expected coverage to compose its own Polonius flag route"
+        "COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) -C link-arg=$(COVERAGE_LINKER_FLAGS)"
+    ) in makefile, "expected coverage to compose its own flag route"
     assert (
-        "DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) $(DEV_CODEGEN_FLAGS) "
-        "$(DEV_LINKER_FLAGS)" in makefile
-    ), "expected development builds to compose Polonius, codegen, and linker flags"
-    assert "WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS)" in makefile, (
-        "expected Whitaker to compose its own Polonius flag route"
+        "DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)"
+        in makefile
+    ), "expected development builds to compose codegen and linker flags"
+    assert "DEV_CODEGEN_FLAGS ?= -Zthreads=8\n" in makefile
+    assert "WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS)\n" in makefile, (
+        "expected Whitaker to compose its own flag route"
     )
-    assert "RELEASE_RUST_FLAGS ?= $(POLONIUS_FLAGS)" in makefile, (
-        "expected release to compose its own Polonius flag route"
+    assert "RELEASE_RUST_FLAGS ?=\n" in makefile, (
+        "expected release to compose its own, empty, flag route"
     )
     assert "RUSTDOC_FLAGS ?=" in makefile
-    assert (
-        "RUSTDOC_FLAGS := --cfg docsrs -D warnings $(POLONIUS_FLAGS) $(RUSTDOC_FLAGS)"
-    ) in makefile, (
-        "RUSTDOC_FLAGS must require POLONIUS_FLAGS while preserving inherited flags"
+    assert "RUSTDOC_FLAGS := --cfg docsrs -D warnings $(RUSTDOC_FLAGS)" in makefile, (
+        "RUSTDOC_FLAGS must require -D warnings while preserving inherited flags"
     )
     linker_default = next(
         line for line in makefile.splitlines() if line.startswith("DEV_LINKER_FLAGS ?=")
@@ -216,18 +210,15 @@ def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
 
 
 def _assert_coverage_workflow(workflow: str, job_name: str, *, enabled: bool) -> None:
-    """Assert coverage's explicit RUSTFLAGS do not shadow Polonius."""
+    """Assert coverage's explicit flags carry `-D warnings` in every mode."""
     coverage_step = _named_step(workflow, job_name, "Test and Measure Coverage")
     env = require_mapping(coverage_step, "env", "coverage step")
     actual = str(env.get("RUSTFLAGS", ""))
-    base_flags = POLONIUS_FLAG if enabled else "-D warnings"
-    expected = f"{base_flags} -C link-arg=-fuse-ld=lld"
+    expected = "-D warnings -C link-arg=-fuse-ld=lld"
     assert actual == expected, (
         f"expected {job_name} coverage RUSTFLAGS to be {expected!r}, got {actual!r}"
     )
-    expected_rustdoc = "--cfg docsrs -D warnings" + (
-        f" {POLONIUS_FLAG}" if enabled else ""
-    )
+    expected_rustdoc = "--cfg docsrs -D warnings"
     actual_rustdoc = str(env.get("RUSTDOCFLAGS", ""))
     assert actual_rustdoc == expected_rustdoc, (
         f"expected {job_name} coverage RUSTDOCFLAGS to be {expected_rustdoc!r}, "
@@ -269,7 +260,7 @@ def _assert_release_workflow(release_workflow: str, *, enabled: bool) -> None:
     setup = _setup_rust_step(release_workflow, "build")
     setup_inputs = require_mapping(setup, "with", "release setup-rust step")
     actual_toolchain = str(setup_inputs.get("toolchain", ""))
-    expected_flags = POLONIUS_FLAG if enabled else ""
+    expected_flags = ""
     # A Polonius release must use the same dated nightly as development,
     # because the source does not compile without the analysis.
     # `rust-toolchain.toml` is that toolchain's single source of truth, so the
@@ -337,7 +328,7 @@ def _assert_release_workflow(release_workflow: str, *, enabled: bool) -> None:
     assert "$GITHUB_ENV" in linker_run, (
         "expected the cross linker override to reach later steps"
     )
-    for development_flag in ("-Zthreads=8", "-Zcodegen-backend=cranelift"):
+    for development_flag in ("-Zthreads=8", "cranelift", POLONIUS_FLAG):
         assert development_flag not in release_workflow, (
             f"expected the release workflow to omit {development_flag!r}"
         )
@@ -429,7 +420,8 @@ def assert_polonius_toolchain_contracts(
     if enabled:
         assert "Polonius alpha" in rust_toolchain
         assert polonius_doc is not None
-        assert POLONIUS_FLAG in polonius_doc
+        assert POLONIUS_DEFAULT_NIGHTLY in polonius_doc
+        assert "+stable" in polonius_doc
         for surface in (
             agents,
             readme,

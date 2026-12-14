@@ -96,16 +96,14 @@ def test_dependabot_groups_updates_and_applies_cooldowns(
     )
 
     toolchain = by_ecosystem["rust-toolchain"]
-    assert (
-        require_mapping(toolchain, "schedule", "rust-toolchain updates").get("interval")
-        == "daily"
-    ), "expected daily toolchain update checks"
-    assert (
-        require_mapping(toolchain, "cooldown", "rust-toolchain updates").get(
-            "default-days"
-        )
-        == 7
-    ), "expected a seven-day cooldown for toolchain updates"
+    schedule = require_mapping(toolchain, "schedule", "rust-toolchain updates")
+    assert schedule.get("interval") == "weekly", "expected a weekly check"
+    assert schedule.get("day") == "thursday", "expected Thursday dated nightlies"
+    assert schedule.get("time") == "09:00", "expected the check after publication"
+    assert schedule.get("timezone") == "Etc/UTC", "expected the schedule in UTC"
+    assert "cooldown" not in toolchain, (
+        "expected no cooldown: a weekly Thursday check already makes one redundant"
+    )
     for ecosystem, update in by_ecosystem.items():
         assert "labels" not in update, (
             f"expected {ecosystem} updates to rely on Dependabot's default "

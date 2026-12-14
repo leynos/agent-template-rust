@@ -1,7 +1,6 @@
 {%- set release_toolchain = '' if enable_polonius else 'stable' -%}
 {%- set release_cargo_toolchain = '' if enable_polonius else '+stable ' -%}
 {%- set release_rustup_toolchain = '' if enable_polonius else '--toolchain stable ' -%}
-{%- set release_rustflags = '-Zpolonius=next' if enable_polonius else '' -%}
 {% raw -%}
 name: Release Binary
 
@@ -79,7 +78,8 @@ jobs:
         with:
           persist-credentials: false
       # A Polonius project releases on the same toolchain development uses,
-      # because its source requires `-Zpolonius=next`, and `rust-toolchain.toml`
+      # because its source relies on the borrow checker that nightly 2026-08-06
+      # and later enable by default, and `rust-toolchain.toml`
       # is that toolchain's single source of truth. The toolchain input is
       # therefore empty: setup-rust installs whatever the file pins and every
       # later command resolves through it, so a Dependabot update to the nightly
@@ -94,7 +94,7 @@ jobs:
           expect-cache: any
           use-sccache: 'false'
           toolchain: '{% endraw %}{{ release_toolchain }}{% raw %}'
-          rustflags: '{% endraw %}{{ release_rustflags }}{% raw %}'
+          rustflags: ''
       - name: Log Rust compiler configuration
         run: |-
           rustc --version
@@ -110,7 +110,7 @@ jobs:
         if: matrix.builder == 'cross'
         env:
           # Clear repository build flags from .cargo/config.toml (the mold
-          # linker and Cranelift codegen backend) before installing cross.
+          # linker and thread flags) before installing cross.
           RUSTFLAGS: ""
         run: |
           if [ -x "$HOME/.cargo/bin/cross" ]; then
@@ -156,10 +156,8 @@ jobs:
         if: matrix.builder == 'cross'
         env:
           # Release artefacts carry no repository-local build flags, including
-          # the nightly-only development flags in .cargo/config.toml. The one
-          # exception is `-Zpolonius=next` for a Polonius project, whose source
-          # needs it; it is restated here without the other development flags.
-          RUSTFLAGS: '{% endraw %}{{ release_rustflags }}{% raw %}'
+          # the nightly-only development flags in .cargo/config.toml.
+          RUSTFLAGS: ''
           # Host artefacts are built inside the container too, and the
           # generated configuration selects clang where the host is Linux. The
           # container has gcc and no clang, so the host triple uses the
@@ -171,9 +169,8 @@ jobs:
       - name: Build release binary (native)
         if: matrix.builder == 'cargo'
         env:
-          # As for the cross leg: clear the development flags but keep the
-          # borrow checker a Polonius project's source requires.
-          RUSTFLAGS: '{% endraw %}{{ release_rustflags }}{% raw %}'
+          # As for the cross leg: clear the development flags.
+          RUSTFLAGS: ''
         run: >-
           cargo {% endraw %}{{ release_cargo_toolchain }}{% raw %}build --release
           --target ${{ matrix.target }}

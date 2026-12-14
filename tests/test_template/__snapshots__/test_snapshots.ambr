@@ -68,13 +68,12 @@
       # its recipes set. Coverage, the Whitaker lint route and the release recipe
       # assign `RUSTFLAGS` without the development flags on purpose.
       #
-      # Cranelift is selected through rustc's nightly flag rather than the unstable
-      # Cargo `[profile.dev] codegen-backend` key. Stable Cargo cannot parse that
-      # key, and a release build must parse this file; the rustflags route lets the
-      # stable release recipe clear `RUSTFLAGS` and drop the nightly flags instead.
+      # The nightly-only flags live in rustflags rather than in unstable Cargo
+      # keys. Stable Cargo cannot parse those keys, and a release build must parse
+      # this file; the rustflags route lets the stable release recipe clear
+      # `RUSTFLAGS` and drop the nightly flags instead.
       [build]
-      rustflags = ["-Zpolonius=next", "-Zthreads=8", "-Zcodegen-backend=cranelift"]
-      rustdocflags = ["-Zpolonius=next"]
+      rustflags = ["-Zthreads=8"]
       
       # `mold` ships for Linux only, and the `cfg` table matches every Linux target
       # rather than the requested development triple alone. The linker selection and
@@ -88,7 +87,7 @@
       # repeat every development flag as well as the linker selection.
       [target.'cfg(target_os = "linux")']
       linker = "clang"
-      rustflags = ["-Zpolonius=next", "-Zthreads=8", "-Zcodegen-backend=cranelift", "-Clink-arg=-fuse-ld=mold"]
+      rustflags = ["-Zthreads=8", "-Clink-arg=-fuse-ld=mold"]
       
       # Cargo coordinates metadata output itself on dated nightlies from 2026-07-31.
       # A generated project pinning an older nightly omits this table. Never use raw
@@ -125,7 +124,7 @@
               'with': dict({
                 'install-clang-lld': 'true',
                 'install-mold': 'true',
-                'rustflags': '-Zpolonius=next',
+                'rustflags': '-D warnings',
               }),
             }),
             dict({
@@ -204,9 +203,6 @@
             dict({
               'name': 'Install Whitaker',
               'uses': 'leynos/shared-actions/.github/actions/install-whitaker@<sha>',
-              'with': dict({
-                'cranelift': 'true',
-              }),
             }),
             dict({
               'if': "github.actor != 'dependabot[bot]'",
@@ -229,7 +225,7 @@
               'name': 'Log coverage linker configuration',
               'run': '''
                 echo "Coverage linker: clang"
-                echo "Coverage RUSTFLAGS: -Zpolonius=next -C link-arg=-fuse-ld=lld"
+                echo "Coverage RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld"
                 echo "Coverage CFLAGS: -fuse-ld=lld"
                 echo "Coverage LDFLAGS: -fuse-ld=lld"
   
@@ -240,8 +236,8 @@
                 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER': 'clang',
                 'CFLAGS': '-fuse-ld=lld',
                 'LDFLAGS': '-fuse-ld=lld',
-                'RUSTDOCFLAGS': '--cfg docsrs -D warnings -Zpolonius=next',
-                'RUSTFLAGS': '-Zpolonius=next -C link-arg=-fuse-ld=lld',
+                'RUSTDOCFLAGS': '--cfg docsrs -D warnings',
+                'RUSTFLAGS': '-D warnings -C link-arg=-fuse-ld=lld',
               }),
               'name': 'Test and Measure Coverage',
               'uses': 'leynos/shared-actions/.github/actions/generate-coverage@<sha>',
@@ -299,7 +295,7 @@
               'with': dict({
                 'install-clang-lld': 'true',
                 'install-mold': 'true',
-                'rustflags': '-Zpolonius=next',
+                'rustflags': '-D warnings',
               }),
             }),
             dict({
@@ -328,7 +324,7 @@
               'name': 'Log coverage linker configuration',
               'run': '''
                 echo "Coverage linker: clang"
-                echo "Coverage RUSTFLAGS: -Zpolonius=next -C link-arg=-fuse-ld=lld"
+                echo "Coverage RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld"
                 echo "Coverage CFLAGS: -fuse-ld=lld"
                 echo "Coverage LDFLAGS: -fuse-ld=lld"
   
@@ -339,8 +335,8 @@
                 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER': 'clang',
                 'CFLAGS': '-fuse-ld=lld',
                 'LDFLAGS': '-fuse-ld=lld',
-                'RUSTDOCFLAGS': '--cfg docsrs -D warnings -Zpolonius=next',
-                'RUSTFLAGS': '-Zpolonius=next -C link-arg=-fuse-ld=lld',
+                'RUSTDOCFLAGS': '--cfg docsrs -D warnings',
+                'RUSTFLAGS': '-D warnings -C link-arg=-fuse-ld=lld',
               }),
               'name': 'Test and Measure Coverage',
               'uses': 'leynos/shared-actions/.github/actions/generate-coverage@<sha>',
@@ -391,7 +387,7 @@
       }),
     }),
     'makefile': '''
-      .PHONY: help all clean test test-ui build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools install-cranelift check-build-tools check-rust-toolchain check-coverage-tools
+      .PHONY: help all clean test test-ui build release coverage lint lint-actions lint-shell lint-yaml fmt check-fmt markdownlint spelling test-workflow-contracts nixie audit rust-audit install-build-tools check-build-tools check-rust-toolchain check-coverage-tools
       
       SHELL := bash
       
@@ -410,9 +406,6 @@
       CHECK_BUILD_TOOLS ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh
       CHECK_RUST_TOOLCHAIN ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh --toolchain-only
       CHECK_COVERAGE_TOOLS ?= PATH="$(BUILD_TOOLS_PATH)" scripts/check-build-tools.sh --coverage-only
-      # RUSTFLAGS overrides .cargo/config.toml, so recipes that set it must re-state
-      # the Polonius flag explicitly.
-      POLONIUS_FLAGS ?= -Zpolonius=next
       # RUSTFLAGS inherited from the environment is appended: assigning RUSTFLAGS in
       # a recipe replaces both the environment value and the flags Cargo would read
       # from .cargo/config.toml.
@@ -420,16 +413,16 @@
       RUST_FLAGS ?=
       RUST_FLAGS := $(INHERITED_RUST_FLAGS) -D warnings $(RUST_FLAGS)
       DEV_LINKER_FLAGS ?= $(if $(filter Linux,$(shell uname -s)),-C link-arg=-fuse-ld=mold)
-      # Development builds use Cranelift through rustc's nightly flag and run the
-      # compiler frontend on eight threads. Coverage, Whitaker and release omit both:
-      # instrumented coverage and release linking must keep the platform codegen.
-      DEV_CODEGEN_FLAGS ?= -Zthreads=8 -Zcodegen-backend=cranelift
-      DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)
-      WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS)
-      RELEASE_RUST_FLAGS ?= $(POLONIUS_FLAGS)
+      # Development builds run the compiler frontend on eight threads. Coverage,
+      # Whitaker and release omit that: instrumented coverage and release linking keep
+      # the stock configuration.
+      DEV_CODEGEN_FLAGS ?= -Zthreads=8
+      DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)
+      WHITAKER_RUST_FLAGS ?= $(RUST_FLAGS)
+      RELEASE_RUST_FLAGS ?=
       RELEASE_CARGO ?= $(CARGO)
       RUSTDOC_FLAGS ?=
-      RUSTDOC_FLAGS := --cfg docsrs -D warnings $(POLONIUS_FLAGS) $(RUSTDOC_FLAGS)
+      RUSTDOC_FLAGS := --cfg docsrs -D warnings $(RUSTDOC_FLAGS)
       CARGO_FLAGS ?= --all-targets --all-features
       CLIPPY_FLAGS ?= $(CARGO_FLAGS) -- $(RUST_FLAGS)
       TEST_FLAGS ?= $(CARGO_FLAGS)
@@ -445,7 +438,7 @@
       # selection as `make test`: a contract fixture may use a non-default feature.
       UI_TEST_FLAGS ?= --all-features
       COVERAGE_LINKER_FLAGS ?= -fuse-ld=lld
-      COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) -C link-arg=$(COVERAGE_LINKER_FLAGS)
+      COVERAGE_RUST_FLAGS ?= $(RUST_FLAGS) -C link-arg=$(COVERAGE_LINKER_FLAGS)
       MDLINT ?= markdownlint-cli2
       # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
       # Markdown files Git tracks and `--include-untracked` adds the untracked files
@@ -498,9 +491,6 @@
       
       install-build-tools: ## Install the pinned Rust toolchain and mold linker
       \tBUILD_TOOLS_PREFIX="$(BUILD_TOOLS_PREFIX)" scripts/install-build-tools.sh
-      
-      install-cranelift: ## Install the Cranelift backend for the pinned toolchain
-      \tscripts/install-build-tools.sh --cranelift-only
       
       check-build-tools: ## Check the pinned toolchain, clang and mold
       \t@$(CHECK_BUILD_TOOLS)
@@ -698,7 +688,7 @@
               'uses': 'leynos/shared-actions/.github/actions/setup-rust@<sha>',
               'with': dict({
                 'expect-cache': 'any',
-                'rustflags': '-Zpolonius=next',
+                'rustflags': '',
                 'toolchain': '',
                 'use-sccache': 'false',
               }),
@@ -772,7 +762,7 @@
             dict({
               'env': dict({
                 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER': 'cc',
-                'RUSTFLAGS': '-Zpolonius=next',
+                'RUSTFLAGS': '',
               }),
               'if': "matrix.builder == 'cross'",
               'name': 'Build release binary (cross)',
@@ -780,7 +770,7 @@
             }),
             dict({
               'env': dict({
-                'RUSTFLAGS': '-Zpolonius=next',
+                'RUSTFLAGS': '',
               }),
               'if': "matrix.builder == 'cargo'",
               'name': 'Build release binary (native)',

@@ -17,8 +17,10 @@ _message_after_copy: |
 
   Next steps:
     cd {{ _copier_conf.dst_path }}
-    git init && git add -A    # The spelling gate enumerates tracked files
-    make all                  # Run formatting, linting, tests, and spelling
+    # Created with `git fafo`? Git is already set up and pushed; skip the next line.
+    git init && git add -A      # The spelling gate enumerates tracked files
+    make install-build-tools    # Install the pinned toolchain components and build tools
+    make all                    # Run formatting, linting, tests, and spelling
 
   Happy coding!
 
@@ -65,8 +67,11 @@ github_repository:
 
 homepage_url:
   type: str
-  default: '{{ repository_url }}'
-  help: 'Homepage URL for Cargo.toml metadata'
+  default: ''
+  help: >-
+    Homepage URL for Cargo.toml metadata. Leave empty to omit it; a value equal
+    to the repository URL is also omitted, because cargo warns that it is
+    redundant.
   placeholder: 'e.g. https://example.com/my-awesome-tool'
 
 package_keywords:
@@ -75,11 +80,133 @@ package_keywords:
   help: 'Comma-separated crates.io keywords, up to five'
   placeholder: 'e.g. cli,automation,tooling'
 
-package_categories:
+# This replaces the comma-separated `package_categories` string of earlier
+# versions; see docs/migrations/0.7.0.md. Copier would silently replace a
+# stored string answer that is invalid for a multiselect, so the question has a
+# new name and its default reads the legacy answer, for any project that has an
+# answers file holding one.
+#
+# The choices are the crates.io category slugs from the crates.io repository's
+# src/boot/categories.toml (last changed 2026-05-18, commit
+# 40e2ea5f55ed1c541281192d9ce5884c31af50dd), retrieved on 2026-12-14.
+# Subcategories use crates.io's `parent::child` form. crates.io accepts at most
+# five categories per crate.
+crates_io_categories:
   type: str
-  default: 'development-tools'
-  help: 'Comma-separated crates.io categories'
-  placeholder: 'e.g. command-line-utilities,development-tools'
+  multiselect: true
+  choices:
+    - accessibility
+    - aerospace
+    - aerospace::drones
+    - aerospace::protocols
+    - aerospace::simulation
+    - aerospace::space-protocols
+    - aerospace::unmanned-aerial-vehicles
+    - algorithms
+    - api-bindings
+    - artificial-intelligence
+    - asynchronous
+    - authentication
+    - automotive
+    - caching
+    - compilers
+    - command-line-interface
+    - command-line-utilities
+    - compression
+    - computer-vision
+    - config
+    - concurrency
+    - cryptography
+    - cryptography::cryptocurrencies
+    - database
+    - database-implementations
+    - data-structures
+    - date-and-time
+    - development-tools
+    - development-tools::build-utils
+    - development-tools::cargo-plugins
+    - development-tools::debugging
+    - development-tools::ffi
+    - development-tools::procedural-macro-helpers
+    - development-tools::profiling
+    - development-tools::testing
+    - email
+    - embedded
+    - emulators
+    - encoding
+    - external-ffi-bindings
+    - filesystem
+    - finance
+    - game-engines
+    - game-development
+    - games
+    - graphics
+    - gui
+    - hardware-support
+    - internationalization
+    - localization
+    - mathematics
+    - memory-management
+    - multimedia
+    - multimedia::audio
+    - multimedia::video
+    - multimedia::images
+    - multimedia::encoding
+    - network-programming
+    - no-std
+    - no-std::no-alloc
+    - os
+    - os::android-apis
+    - os::linux-apis
+    - os::freebsd-apis
+    - os::macos-apis
+    - os::unix-apis
+    - os::windows-apis
+    - parser-implementations
+    - parsing
+    - rendering
+    - rendering::engine
+    - rendering::graphics-api
+    - rendering::data-formats
+    - rust-patterns
+    - science
+    - science::computational-chemistry
+    - science::computational-chemistry::electronic-structure
+    - science::computational-chemistry::molecular-simulation
+    - science::computational-chemistry::cheminformatics
+    - science::computational-biology
+    - science::computational-biology::structural-modeling
+    - science::computational-biology::systems-biology
+    - science::materials
+    - science::geo
+    - science::robotics
+    - science::neuroscience
+    - science::bioinformatics
+    - science::bioinformatics::genomics
+    - science::bioinformatics::proteomics
+    - science::bioinformatics::sequence-analysis
+    - science::quantum-computing
+    - security
+    - simulation
+    - template-engine
+    - text-editors
+    - text-processing
+    - value-formatting
+    - virtualization
+    - visualization
+    - wasm
+    - web-programming
+    - web-programming::http-client
+    - web-programming::http-server
+    - web-programming::websocket
+  default: >-
+    {{ ((package_categories | default('development-tools')).split(',')
+    | map('trim') | reject('equalto', '') | list) | tojson }}
+  help: 'crates.io categories (choose up to five)'
+  validator: >-
+    {% if crates_io_categories | length > 5 %}
+    crates.io allows at most five categories per crate.
+    {% endif %}
 
 _flavour_choices: &flavour_choices
   - lib
@@ -95,8 +222,10 @@ enable_polonius:
   type: bool
   default: "{{ flavour == 'app' }}"
   help: >-
-    Enable the nightly Polonius borrow checker (-Zpolonius=next)? Recommended
-    for applications; libraries may disable it to retain wider compiler
+    Rely on the Polonius borrow checker? Polonius Alpha is the default from
+    nightly-2026-08-06, so no compiler flag is needed, but the pinned nightly
+    must be dated 2026-08-06 or later. Recommended for applications; libraries
+    may disable it to release on stable and retain wider compiler
     compatibility.
 
 license_holder:
@@ -116,14 +245,45 @@ license_year:
   default: "{{ '%Y' | strftime }}"
   help: 'Copyright year'
 
+# The default is the most recent Thursday in UTC, today included. Dated
+# nightlies are published by about 01:15 UTC, and the estate refreshes the pin
+# on Thursdays. Copier's `strftime` filter reads local time, so the expression
+# converts the local clock to a UTC epoch through `%z` and computes the Thursday
+# with integer arithmetic: 1970-01-01 was a Thursday, so the Thursday on or
+# before day N is N - N % 7. The final lines convert that day number to a
+# calendar date. The clock is read once, so a midnight cannot split the fields.
 rust_nightly_date:
   type: str
-  default: '2026-11-06'
+  default: >-
+    {%- set clock = ('%Y %j %H %M %S %z' | strftime).split(' ') -%}
+    {%- set year = clock[0] | int -%}
+    {%- set yday = clock[1] | int -%}
+    {%- set secs = (clock[2] | int) * 3600 + (clock[3] | int) * 60 + (clock[4] | int) -%}
+    {%- set zone = clock[5] -%}
+    {%- set offset = (1 if zone[0] == '+' else -1) * ((zone[1:3] | int) * 3600 + (zone[3:5] | int) * 60) -%}
+    {%- set prior = year - 1 -%}
+    {%- set jan_first = 365 * (year - 1970) + (prior // 4 - prior // 100 + prior // 400) - 477 -%}
+    {%- set epoch = (jan_first + yday - 1) * 86400 + secs - offset -%}
+    {%- set days = epoch // 86400 -%}
+    {%- set thursday = days - (days % 7) -%}
+    {%- set z = thursday + 719468 -%}
+    {%- set era = z // 146097 -%}
+    {%- set doe = z - era * 146097 -%}
+    {%- set yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365 -%}
+    {%- set doy = doe - (365 * yoe + yoe // 4 - yoe // 100) -%}
+    {%- set mp = (5 * doy + 2) // 153 -%}
+    {%- set day = doy - (153 * mp + 2) // 5 + 1 -%}
+    {%- set month = mp + 3 if mp < 10 else mp - 9 -%}
+    {%- set civil_year = yoe + era * 400 + (1 if month <= 2 else 0) -%}
+    {{ '%04d-%02d-%02d' | format(civil_year, month, day) }}
   help: 'Rust nightly toolchain date (YYYY-MM-DD)'
-  placeholder: 'e.g. 2026-11-06'
+  placeholder: 'e.g. 2026-12-10'
   validator: >-
     {% if not (rust_nightly_date | regex_search('^[0-9]{4}-[0-9]{2}-[0-9]{2}\\Z')) %}
     Rust nightly date must use YYYY-MM-DD.
+    {% elif enable_polonius and rust_nightly_date < '2026-08-06' %}
+    Polonius Alpha is the default from nightly-2026-08-06; use that date or
+    later, or disable enable_polonius.
     {% endif %}
 
 dev_target:

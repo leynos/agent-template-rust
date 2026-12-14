@@ -15,10 +15,22 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from tests.utilities import docker_environment
+
+
+@pytest.fixture(autouse=True)
+def isolated_copier_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point Copier at an empty settings file, never the user's own.
+
+    ``~/.config/copier/settings.yml`` can carry licence defaults that would leak
+    into rendered projects, so every test reads a settings path that does not
+    exist.
+    """
+    monkeypatch.setenv("COPIER_SETTINGS_PATH", str(tmp_path / "copier-settings.yml"))
 
 
 @pytest.fixture(scope="session")

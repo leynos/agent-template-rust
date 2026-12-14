@@ -9,7 +9,7 @@ TYPOS_CONFIG_BUILDER = uv tool run --python 3.14 --from \
 	typos-config-builder
 WITH_ACT ?= 0
 ACT_TEST_ENV = $(if $(filter 1 true yes on,$(WITH_ACT)),RUN_ACT_VALIDATION=1,)
-PYTEST_DEPS = --with pytest-copier --with pyyaml --with syrupy --with make-parser --with hypothesis
+PYTEST_DEPS = --with pytest-copier --with pyyaml --with syrupy --with make-parser --with hypothesis --with freezegun
 MYPY_DEPS = $(PYTEST_DEPS) --with types-PyYAML
 REQUIRE_UVX = @if [ -z "$(strip $(UV))" ]; then echo "uvx is required to run template tests. Install uv from https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; fi
 

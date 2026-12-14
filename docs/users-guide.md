@@ -11,19 +11,31 @@ metadata used in the generated `Cargo.toml`:
 
 - `flavour` selects `lib` or `app` and determines the generated structure and
   release metadata.
-- `enable_polonius` enables the nightly Polonius borrow checker
-  (`-Zpolonius=next`). It defaults to enabled for applications, where
-  borrow-centric internal APIs can evolve with the project, and disabled for
-  libraries, which commonly need wider compiler compatibility. Either default
-  can be overridden. Existing projects should follow the
+- `enable_polonius` relies on the Polonius Alpha borrow checker, which is the
+  compiler default from `nightly-2026-08-06`, so no flag is involved. When it
+  is enabled the pinned nightly must be dated 2026-08-06 or later, and an
+  earlier `rust_nightly_date` is rejected. It defaults to enabled for
+  applications, where borrow-centric internal APIs can evolve with the project,
+  and disabled for libraries, which commonly need wider compiler compatibility.
+  Either default can be overridden. Existing projects should follow the
   [0.2.0 migration guide](migrations/0.2.0.md) when adopting this prompt.
 - `package_description` becomes `[package].description`.
 - `repository_url` becomes `[package].repository` and is used by generated
   app projects for cargo-binstall release URLs.
-- `homepage_url` becomes `[package].homepage`.
+- `homepage_url` becomes `[package].homepage`. It defaults to empty, and a value
+  equal to the repository URL is also omitted, because cargo warns that a
+  homepage identical to the repository is redundant.
 - `package_keywords` becomes `[package].keywords`.
-- `package_categories` becomes `[package].categories`.
-- `rust_nightly_date` selects the pinned nightly toolchain date.
+- `crates_io_categories` is a multiselect of crates.io category slugs,
+  including subcategories such as `development-tools::testing`, capped at the
+  five that crates.io allows. It becomes `[package].categories`. The choices
+  are copied from the crates.io `categories.toml`; `copier.yaml` records the
+  source and date. It replaces the comma-separated `package_categories` answer;
+  see the [0.7.0 migration guide](migrations/0.7.0.md). Generated projects now
+  record their answers in `.copier-answers.yml`, so `copier update` can work.
+- `rust_nightly_date` selects the pinned nightly toolchain date. It defaults to
+  the most recent Thursday in UTC, today included, which is the dated nightly
+  that the generated Dependabot configuration also tracks.
 - `license_year` sets the copyright year in `LICENSE`.
 - `dev_target` selects the target-specific Linux linker block generated in
   `.cargo/config.toml`.
@@ -35,23 +47,21 @@ settings, and documented starter code. Library projects render `src/lib.rs`.
 Application projects render `src/main.rs`, `src/lib.rs`, release automation, and
 `[package.metadata.binstall]` metadata for binary installation.
 
-When Polonius is enabled, the generated Cargo configuration, Makefile, and
-coverage workflows preserve `-Zpolonius=next`. The Linux target-specific `mold`
-flags repeat it because Cargo selects target rustflags instead of merging them
-with `[build].rustflags`. The generated project also includes
-`docs/polonius.md` and matching `AGENTS.md` guidance for borrow-centric APIs.
-The application release workflow follows the same mode: a Polonius project
-releases on its dated nightly with `RUSTFLAGS=-Zpolonius=next`, while a project
-without Polonius releases on stable with empty `RUSTFLAGS`. Both modes clear
-the Cranelift, thread, and mold development flags, so a released artefact
-carries only the flags its source needs.
+When Polonius is enabled, the generated project includes `docs/polonius.md` and
+matching `AGENTS.md` guidance for borrow-centric APIs. No compiler flag selects
+the analysis: it is the default on the pinned nightly, so the Cargo
+configuration, Makefile, and workflows carry none. The application release
+workflow follows the same mode: a Polonius project releases on its dated
+nightly, while a project without Polonius releases on stable. Both clear the
+thread and mold development flags with an empty `RUSTFLAGS`, so a released
+artefact carries only the flags its source needs. Generated projects use the
+LLVM code generation backend.
 
-Generated CI and coverage workflows pass their base compiler flags through the
-shared `setup-rust` action's `rustflags` input. They pass `-Zpolonius=next`
-when Polonius is enabled and retain `-D warnings` otherwise; coverage steps
-then repeat that base alongside their `lld` linker flag when they override
-`RUSTFLAGS`. The pinned shared-action revision must expose this input, so
-dependency updates must preserve the passthrough contract.
+Generated CI and coverage workflows pass `-D warnings` through the shared
+`setup-rust` action's `rustflags` input in every configuration, whatever
+`enable_polonius` is; coverage steps repeat it alongside their `lld` linker
+flag when they override `RUSTFLAGS`. The pinned shared-action revision must
+expose this input, so dependency updates must preserve the passthrough contract.
 
 Generated `ci.yml` cancels superseded pull-request runs. Its workflow-level
 concurrency group is keyed on the workflow and the pull-request number, falling
@@ -84,12 +94,12 @@ that still fails to dispatch, such as auto-merge armed by the shared workflow
 and completed later by GitHub. Existing projects should follow the
 [0.3.0 migration guide](migrations/0.3.0.md) to adopt this shape.
 
-For screen readers: The following flowchart shows how `enable_polonius` selects
-the base Rust flags used by setup and coverage workflows. The enabled path uses
-`-Zpolonius=next`; the disabled path uses `-D warnings`. Coverage adds the
-`lld` linker flag to either base. The application release workflow follows the
-same selection, using the dated nightly with `-Zpolonius=next` when Polonius is
-enabled and stable Cargo with empty `RUSTFLAGS` otherwise.
+For screen readers: The following flowchart shows that `enable_polonius` does
+not change the base Rust flags used by setup and coverage workflows. Both paths
+use `-D warnings`, and coverage adds the `lld` linker flag to it. The
+application release workflow follows the selection, using the dated nightly
+when Polonius is enabled and stable Cargo otherwise, with empty `RUSTFLAGS` in
+both.
 
 ```mermaid
 flowchart TD
@@ -98,25 +108,22 @@ flowchart TD
   start --> enable_polonius
 
   enable_polonius{enable_polonius}
-  enable_polonius -->|true| setup_rust_polonius
-  enable_polonius -->|false| setup_rust_warnings
+  enable_polonius -->|true| setup_rust
+  enable_polonius -->|false| setup_rust
 
-  setup_rust_polonius["Setup Rust (setup-rust)\nwith rustflags = -Zpolonius=next"]
-  setup_rust_warnings["Setup Rust (setup-rust)\nwith rustflags = -D warnings"]
+  setup_rust["Setup Rust (setup-rust)\nwith rustflags = -D warnings"]
 
-  setup_rust_polonius --> coverage_polonius
-  setup_rust_warnings --> coverage_warnings
+  setup_rust --> coverage
 
-  coverage_polonius["Test and Measure Coverage (generate-coverage)\nRUSTFLAGS includes -Zpolonius=next and -C link-arg=-fuse-ld=lld"]
-  coverage_warnings["Test and Measure Coverage (generate-coverage)\nRUSTFLAGS includes -D warnings and -C link-arg=-fuse-ld=lld"]
+  coverage["Test and Measure Coverage (generate-coverage)\nRUSTFLAGS includes -D warnings and -C link-arg=-fuse-ld=lld"]
 ```
 
-_Figure 1: Rust flag selection and propagation through generated setup and
-coverage workflows. The application-only release workflow follows the same
-selection: the dated nightly with `-Zpolonius=next` when Polonius is enabled,
-and stable Cargo with empty `RUSTFLAGS` otherwise._
+_Figure 1: Rust flag propagation through generated setup and coverage
+workflows, identical for both Polonius answers. The application-only release
+workflow follows the selection: the dated nightly when Polonius is enabled, and
+stable Cargo otherwise, each with empty `RUSTFLAGS`._
 
-Development builds use Cranelift for debug code generation. On Linux targets,
+Development builds use the platform LLVM backend. On Linux targets,
 `.cargo/config.toml` configures clang to link with `mold` so local debug builds
 link quickly. Coverage generation uses `lld` instead because LLVM coverage
 tools expect LLVM-compatible linker behaviour.
@@ -218,8 +225,7 @@ The generated `Makefile` exposes these public targets:
 - `make test-workflow-contracts` runs the pinned shared CV-005 checker over the
   repository, using the selection in `.github/cv005.toml`.
 - `make install-build-tools` installs the pinned `mold` release, verified
-  against `tools/mold/SHA256SUMS`, and the Cranelift component for the pinned
-  nightly. `make install-cranelift` installs only the component.
+  against `tools/mold/SHA256SUMS`, and the pinned nightly toolchain.
 - `make check-build-tools`, `make check-rust-toolchain`, and
   `make check-coverage-tools` report missing tools and never install anything.
 - `make build` builds the debug target.
@@ -247,15 +253,17 @@ full generated workflow locally on Linux.
 
 ## Dependency Updates
 
-Generated projects configure `.github/dependabot.yml` to check GitHub Actions,
-Cargo dependencies, and the pinned `rust-toolchain` file daily. It groups
+Generated projects configure `.github/dependabot.yml` to check GitHub Actions
+and Cargo dependencies daily, and the pinned `rust-toolchain` file weekly on
+Thursday at 09:00 UTC, once the Thursday-dated nightly is published. It groups
 shared-action callers into one pull request, routine GitHub Action minor and
 patch updates into another, and Cargo and toolchain minor and patch updates
 into further pull requests; a Cargo major update stays on its own pull request.
-Fresh releases cool down for seven days and Cargo major updates for fourteen,
-so a withdrawn or broken release is not adopted immediately. No `labels` list
-is configured, so Dependabot applies its default `dependencies` and ecosystem
-labels.
+Fresh action and Cargo releases cool down for seven days and Cargo major
+updates for fourteen, so a withdrawn or broken release is not adopted
+immediately. The toolchain entry has no cooldown, because its weekly schedule
+already makes one redundant. No `labels` list is configured, so Dependabot
+applies its default `dependencies` and ecosystem labels.
 
 ## Delayed Pull Request Comment
 

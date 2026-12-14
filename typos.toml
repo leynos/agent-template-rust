@@ -65,6 +65,7 @@ extend-ignore-re = [
     "artifacts?/",
     "currentColor",
     "rust-artifacts-",
+    "structural-modeling",
     "types: \\[[^]]*labeled[^]]*\\]",
 ]
 

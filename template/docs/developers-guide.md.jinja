@@ -54,26 +54,24 @@ Testing" section for behaviour, and promote surviving mutants into new tests.
 {% if enable_polonius -%}
 ### Polonius borrow checker
 
-This project compiles with the Polonius alpha analysis (`-Zpolonius=next`) on
-the dated nightly pinned in `rust-toolchain.toml`. `.cargo/config.toml`
-supplies the flag by default; Makefile recipes and workflows that set
-`RUSTFLAGS` must re-state it because the environment value overrides Cargo
-configuration. See [the Polonius policy](polonius.md) for the borrow-centric
-API and audit-tag conventions.
+This project relies on the Polonius alpha analysis, which is the default on the
+dated nightly pinned in `rust-toolchain.toml` (2026-08-06 or later), so no
+compiler flag is involved. An overridden `RUSTFLAGS` keeps the default unless
+it explicitly selects another checker, such as `-Zpolonius=off`. See
+[the Polonius policy](polonius.md) for the borrow-centric API and audit-tag
+conventions.
 
-Generated CI and coverage workflows pass this base flag through the shared
-`setup-rust` action's `rustflags` input, and coverage overrides repeat it
-alongside their `lld` linker flag. The application release workflow keeps it
-too: it selects the same dated nightly as development and sets
-`RUSTFLAGS=-Zpolonius=next` for both the native and cross legs, so tagged
-source that needs the borrow-checker analysis releases unchanged. The other
-nightly development flags are still cleared, so a released artefact carries
-only the flag its source needs. Library renders do not include `release.yml`.
-The pinned revision must expose the `rustflags` input; contract tests assert
-these inputs and combined flags.
+Generated CI and coverage workflows pass `-D warnings` through the shared
+`setup-rust` action's `rustflags` input in every configuration, and coverage
+overrides repeat it alongside their `lld` linker flag. The application release
+workflow selects the same dated nightly as development, so tagged source that
+needs the borrow-checker analysis releases unchanged; the nightly development
+flags are still cleared. Library renders do not include `release.yml`. The
+pinned revision must expose the `rustflags` input; contract tests assert these
+inputs and combined flags.
 
 {% endif -%}
-Development builds use Cranelift for debug code generation. On Linux targets,
+Development builds use the platform LLVM backend. On Linux targets,
 `.cargo/config.toml` configures clang to link with `mold` so debug builds link
 quickly. Coverage generation uses `lld` because LLVM coverage tooling expects
 LLVM-compatible linker behaviour.
@@ -82,24 +80,22 @@ LLVM-compatible linker behaviour.
 
 `make check-rust-toolchain` verifies the pinned toolchain and its required
 components without installing anything. `make install-build-tools` installs the
-pinned `mold` release, verified against `tools/mold/SHA256SUMS`, and the
-Cranelift component for the pinned nightly; `make install-cranelift` installs
-only that component. `make check-build-tools` and `make check-coverage-tools`
-are read-only: they report missing tools and never install. Both install
-targets require `rustup`; `make install-build-tools` also needs `curl`, `tar`,
-and `sha256sum` on Linux, where it downloads and verifies the pinned `mold`
-archive.
+pinned `mold` release, verified against `tools/mold/SHA256SUMS`, and the pinned
+nightly toolchain. `make check-build-tools` and `make check-coverage-tools` are
+read-only: they report missing tools and never install. Both install targets
+require `rustup`; `make install-build-tools` also needs `curl`, `tar`, and
+`sha256sum` on Linux, where it downloads and verifies the pinned `mold` archive.
 
 The development flags live in two places. `.cargo/config.toml` supplies
-`-Zcodegen-backend=cranelift` and `-Zthreads=8` to bare Cargo commands, and the
-Makefile composes the same values into `DEV_RUST_FLAGS` for its recipes. Cargo
-selects one `rustflags` source rather than merging them, so the Linux `cfg`
-table repeats every flag as well as the `mold` link argument, and an assigned
-`RUSTFLAGS` environment variable replaces all of them. Coverage, Whitaker, and
-release therefore use their own composed routes and omit the threading and
-Cranelift defaults. The release route keeps `-Zpolonius=next` only for a
-project whose source needs the borrow-checker analysis; every other project
-clears `RUSTFLAGS` and uses stable Cargo, which cannot parse nightly-only flags.
+`-Zthreads=8` to bare Cargo commands, and the Makefile composes the same values
+into `DEV_RUST_FLAGS` for its recipes. Cargo selects one `rustflags` source
+rather than merging them, so the Linux `cfg` table repeats every flag as well
+as the `mold` link argument, and an assigned `RUSTFLAGS` environment variable
+replaces all of them. Coverage, Whitaker, and release therefore use their own
+composed routes and omit the threading default. The release route clears
+`RUSTFLAGS`: a project that enables the borrow-checker analysis releases on its
+dated nightly, and every other project uses stable Cargo, which cannot parse
+nightly-only flags.
 
 Rendered CI installs `rust-analyzer` with `rustup component add rust-analyzer`
 after the toolchain is available, so editors and agents use the same pinned
@@ -145,10 +141,9 @@ x86_64 leg links with `cc`, while `aarch64-*` legs use the image's
 target-prefixed `aarch64-linux-gnu-gcc` driver, so the override is written per
 matrix target because its variable name carries the target. The toolchain
 follows the project's borrow-checker mode: a project that enables the analysis
-releases on the dated nightly that `rust-toolchain.toml` pins, with
-`RUSTFLAGS=-Zpolonius=next`, while every other project releases on stable with
-an empty `RUSTFLAGS`. Each artefact gets a `shasum -a 256` checksum file beside
-the binary.
+releases on the dated nightly that `rust-toolchain.toml` pins, while every
+other project releases on stable with an empty `RUSTFLAGS`. Each artefact gets a
+`shasum -a 256` checksum file beside the binary.
 
 ## Spelling policy
 
@@ -177,7 +172,8 @@ Dependabot owns the upgrade of GitHub Actions and reusable workflows, including
 calls into `leynos/shared-actions`. The generated policy groups shared-action
 callers into one pull request and routine GitHub Action minor and patch updates
 into another; Cargo minor and patch updates share a pull request, and the pinned
-`rust-toolchain` file is tracked as its own ecosystem. Fresh releases cool
+`rust-toolchain` file is tracked as its own ecosystem, checked weekly on
+Thursday at 09:00 UTC with no cooldown. Fresh action and Cargo releases cool
 down for seven days, and Cargo major updates for fourteen, so a withdrawn or
 broken release is not adopted immediately.
 

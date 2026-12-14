@@ -486,9 +486,8 @@ def _assert_ci_workflow_contracts(
         "full 40-hex commit SHA"
     )
     whitaker_inputs = whitaker_steps[0].get("with") or {}
-    assert whitaker_inputs.get("cranelift") == "true", (
-        "expected the shared Whitaker installer to provide Cranelift for "
-        "development builds"
+    assert "cranelift" not in whitaker_inputs, (
+        "expected the shared Whitaker installer to omit the Cranelift backend"
     )
     whitaker_env = whitaker_steps[0].get("env") or {}
     assert "RUSTFLAGS" not in whitaker_env, (

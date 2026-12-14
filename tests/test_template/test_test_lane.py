@@ -101,7 +101,7 @@ def _output(result: subprocess.CompletedProcess[str]) -> str:
 def _run_in_project(project: Path, *command: str) -> subprocess.CompletedProcess[str]:
     """Run a command in a rendered project without its development flags.
 
-    The development flags select Cranelift and the `mold` linker, which this
+    The development flags select the `mold` linker, which this
     parent test does not provision. An empty ``RUSTFLAGS`` replaces them, and
     the target-scoped linker value replaces the rendered clang selection, so
     the assertion under test — which profile nextest loads — is the only

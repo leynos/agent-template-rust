@@ -1,5 +1,4 @@
 {% set package_keyword_values = package_keywords.split(',') | map('trim') | reject('equalto', '') | list -%}
-{% set package_category_values = package_categories.split(',') | map('trim') | reject('equalto', '') | list -%}
 [package]
 name = "{{ package_name }}"
 version = "0.1.0"
@@ -7,10 +6,12 @@ edition = "2024"
 description = "{{ package_description }}"
 license = "ISC"
 repository = "{{ repository_url }}"
+{% if homepage_url and homepage_url != repository_url -%}
 homepage = "{{ homepage_url }}"
+{% endif -%}
 readme = "README.md"
 keywords = [{% for keyword in package_keyword_values %}"{{ keyword }}"{% if not loop.last %}, {% endif %}{% endfor %}]
-categories = [{% for category in package_category_values %}"{{ category }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+categories = [{% for category in crates_io_categories %}"{{ category }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 
 [dependencies]
 
@@ -26,7 +27,7 @@ disabled-strategies = ["quick-install", "compile"]
 {% endif -%}
 
 # Development builds keep neither incremental state nor debug information, so
-# the target directory stays small and Cranelift rebuilds stay fast. Set
+# the target directory stays small and rebuilds stay fast. Set
 # CARGO_PROFILE_DEV_DEBUG=true to debug, or CARGO_INCREMENTAL=1 to rebuild
 # incrementally.
 [profile.dev]

@@ -24,7 +24,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_SCRIPTS = REPO_ROOT / "template" / "scripts"
 TEMPLATE_MOLD = REPO_ROOT / "template" / "tools" / "mold"
 CHANNEL = "nightly-2026-11-06"
-CRANELIFT = "rustc-codegen-cranelift-preview"
 
 # The scripts call these programs to read pins and unpack archives. A sandbox
 # PATH keeps them while hiding every other tool, so an absent mold, clang or
@@ -104,7 +103,7 @@ def write_workspace_pins(
     *,
     version: str = "9.9.9",
     sums: str | None = None,
-    components: tuple[str, ...] = ("rustfmt", "clippy", CRANELIFT),
+    components: tuple[str, ...] = ("rustfmt", "clippy"),
 ) -> None:
     """Write the pin files the scripts read when no override is set.
 
