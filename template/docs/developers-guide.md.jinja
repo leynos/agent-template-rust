@@ -172,7 +172,8 @@ Dependabot owns the upgrade of GitHub Actions and reusable workflows, including
 calls into `leynos/shared-actions`. The generated policy groups shared-action
 callers into one pull request and routine GitHub Action minor and patch updates
 into another; Cargo minor and patch updates share a pull request, and the pinned
-`rust-toolchain` file is tracked as its own ecosystem. Fresh releases cool
+`rust-toolchain` file is tracked as its own ecosystem, checked weekly on
+Thursday at 09:00 UTC with no cooldown. Fresh action and Cargo releases cool
 down for seven days, and Cargo major updates for fourteen, so a withdrawn or
 broken release is not adopted immediately.
 
