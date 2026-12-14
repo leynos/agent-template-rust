@@ -284,3 +284,19 @@ def test_rendered_project_records_the_copier_answers(
     assert answers["package_name"] == "answers_case"
     assert answers["crates_io_categories"] == ["development-tools::testing"]
     assert "_src_path" in answers
+
+
+def test_legacy_comma_separated_answer_carries_over(
+    tmp_path: Path, copier: CopierFixture
+) -> None:
+    """A stored legacy `package_categories` answer seeds the new default."""
+    project = copier.copy(
+        tmp_path,
+        project_name="LegacyCategories",
+        package_name="legacy_categories",
+        package_categories="command-line-utilities, development-tools",
+    )
+    assert _categories(project.path) == [
+        "command-line-utilities",
+        "development-tools",
+    ]

@@ -81,7 +81,10 @@ package_keywords:
   placeholder: 'e.g. cli,automation,tooling'
 
 # This replaces the comma-separated `package_categories` string of earlier
-# versions; see docs/migrations/0.7.0.md.
+# versions; see docs/migrations/0.7.0.md. Copier would silently replace a
+# stored string answer that is invalid for a multiselect, so the question has a
+# new name and its default reads the legacy answer, for any project that has an
+# answers file holding one.
 #
 # The choices are the crates.io category slugs from the crates.io repository's
 # src/boot/categories.toml (last changed 2026-05-18, commit
@@ -196,8 +199,9 @@ crates_io_categories:
     - web-programming::http-client
     - web-programming::http-server
     - web-programming::websocket
-  default:
-    - development-tools
+  default: >-
+    {{ ((package_categories | default('development-tools')).split(',')
+    | map('trim') | reject('equalto', '') | list) | tojson }}
   help: 'crates.io categories (choose up to five)'
   validator: >-
     {% if crates_io_categories | length > 5 %}
