@@ -303,7 +303,7 @@ def assert_act_result(
 @pytest.mark.act
 @pytest.mark.parametrize(
     ("enable_polonius", "expected_base_rustflags"),
-    [(False, "-D warnings"), (True, "-Zpolonius=next")],
+    [(False, "-D warnings"), (True, "-D warnings")],
     ids=["warnings", "polonius"],
 )
 def test_generated_act_validation_workflow_runs_tests(

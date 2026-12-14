@@ -1,8 +1,8 @@
 """Tests for the rustflags composition of the generated Make routes.
 
 Each Make route compiles under a different strategy: development builds use
-Cranelift and mold, coverage uses lld, Whitaker and release stay free of the
-development codegen backend. These tests render a project, replace Cargo and
+the thread flag and mold, coverage uses lld, Whitaker and release stay free of
+the development flags. These tests render a project, replace Cargo and
 Whitaker with logging stubs, and assert the RUSTFLAGS each route supplies.
 """
 
@@ -123,7 +123,7 @@ def _assert_common_flags(flags: str) -> None:
 
 def _assert_no_development_codegen(flags: str, route: str) -> None:
     """Assert a route keeps the platform codegen and linker."""
-    assert "-Zcodegen-backend=cranelift" not in flags, f"{route} must not use Cranelift"
+    assert "cranelift" not in flags, f"{route} must not use Cranelift"
     assert "-Zthreads=8" not in flags, f"{route} must not use the nightly thread flag"
 
 
@@ -140,7 +140,7 @@ def test_make_routes_compose_the_intended_rustflags(
         enable_polonius=enable_polonius,
     )
     bin_dir, _, log = _make_flag_sandbox(tmp_path)
-    polonius = "-Zpolonius=next"
+    polonius = "-Zpolonius"
 
     build = _run_make(project.path, bin_dir, log, "build")
     assert build.returncode == 0, build.stderr
@@ -149,9 +149,9 @@ def test_make_routes_compose_the_intended_rustflags(
     for flags in build_flags:
         _assert_common_flags(flags)
         assert "-Zthreads=8" in flags, flags
-        assert "-Zcodegen-backend=cranelift" in flags, flags
+        assert "cranelift" not in flags, flags
         assert "-C link-arg=-fuse-ld=mold" in flags, flags
-        assert (polonius in flags) is enable_polonius, flags
+        assert polonius not in flags, flags
 
     test = _run_make(project.path, bin_dir, log, "test")
     assert test.returncode == 0, test.stderr
@@ -163,8 +163,8 @@ def test_make_routes_compose_the_intended_rustflags(
     assert any("--doc" in record.arguments for record in test_records), test_records
     for record in test_records:
         _assert_common_flags(record.flags)
-        assert "-Zcodegen-backend=cranelift" in record.flags, record.flags
-        assert (polonius in record.flags) is enable_polonius, record.flags
+        assert "cranelift" not in record.flags, record.flags
+        assert polonius not in record.flags, record.flags
 
     lint = _run_make(project.path, bin_dir, log, "lint")
     assert lint.returncode == 0, lint.stderr
@@ -174,7 +174,7 @@ def test_make_routes_compose_the_intended_rustflags(
     for record in whitaker:
         _assert_common_flags(record.flags)
         _assert_no_development_codegen(record.flags, "Whitaker")
-        assert (polonius in record.flags) is enable_polonius, record.flags
+        assert polonius not in record.flags, record.flags
 
     coverage = _run_make(project.path, bin_dir, log, "coverage")
     assert coverage.returncode == 0, coverage.stderr
@@ -184,7 +184,7 @@ def test_make_routes_compose_the_intended_rustflags(
     _assert_common_flags(coverage_flags)
     _assert_no_development_codegen(coverage_flags, "coverage")
     assert "-C link-arg=-fuse-ld=lld" in coverage_flags, coverage_flags
-    assert (polonius in coverage_flags) is enable_polonius, coverage_flags
+    assert polonius not in coverage_flags, coverage_flags
 
     release = _run_make(project.path, bin_dir, log, "release")
     assert release.returncode == 0, release.stderr
@@ -192,7 +192,7 @@ def test_make_routes_compose_the_intended_rustflags(
     assert len(release_records) == 1, release_records
     release_flags = release_records[0].flags
     _assert_no_development_codegen(release_flags, "release")
-    assert (polonius in release_flags) is enable_polonius, release_flags
+    assert polonius not in release_flags, release_flags
     if enable_polonius:
         assert release_records[0].arguments.startswith("build"), release_records[0]
     else:

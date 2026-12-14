@@ -114,10 +114,6 @@ check_toolchain() {
   fi
   IFS=',' read -r -a components <<< "$required_components"
   for component in "${components[@]}"; do
-    if [ "$mode" = '--coverage-only' ] &&
-      [ "$component" = 'rustc-codegen-cranelift-preview' ]; then
-      continue
-    fi
     case "$component" in
       *-preview) package_name=${component%-preview} ;;
       *) package_name=$component ;;

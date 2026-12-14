@@ -202,7 +202,7 @@ def test_application_release_matrix_uses_native_macos_and_cross_builders(
 
     if enable_polonius:
         # A Polonius release must use the same dated nightly as development:
-        # the source does not compile without `-Zpolonius=next`. The caller
+        # the source relies on the Polonius default. The caller
         # leaves the toolchain input empty so the pinned file, which the rest of
         # the build already reads, is the only place the date appears.
         pinned = _rendered_channel(project.path)
@@ -210,20 +210,18 @@ def test_application_release_matrix_uses_native_macos_and_cross_builders(
             "expected a Polonius project to pin its dated nightly"
         )
         toolchain = ""
-        rustflags = POLONIUS_FLAG
     else:
         toolchain = "stable"
-        rustflags = ""
 
     _assert_matrix_legs(build)
-    _assert_build_steps(build, toolchain=toolchain, rustflags=rustflags)
+    _assert_build_steps(build, toolchain=toolchain, rustflags="")
     _assert_release_job(jobs)
 
 
-def test_polonius_release_keeps_only_the_borrow_checker_flag(
+def test_polonius_release_carries_no_development_flags(
     tmp_path: Path, copier: CopierFixture
 ) -> None:
-    """The Polonius release clears every development flag but the required one."""
+    """The Polonius release clears every development flag, and needs no other."""
     project = render_delivery_project(
         tmp_path,
         copier,
@@ -234,10 +232,12 @@ def test_polonius_release_keeps_only_the_borrow_checker_flag(
     )
     release = read_generated_text(project / ".github/workflows/release.yml")
 
-    assert POLONIUS_FLAG in release, (
-        "expected a Polonius release to keep the borrow-checker flag"
-    )
-    for development_flag in ("-Zthreads=8", "cranelift", "-fuse-ld=mold"):
+    for development_flag in (
+        POLONIUS_FLAG,
+        "-Zthreads=8",
+        "cranelift",
+        "-fuse-ld=mold",
+    ):
         assert development_flag not in release, (
             f"expected a release build to clear the {development_flag} flag"
         )

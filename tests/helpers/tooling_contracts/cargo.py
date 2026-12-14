@@ -75,10 +75,10 @@ def _assert_cargo_config_contracts(
     cargo_config: str, dev_target: str, rust_toolchain: str
 ) -> None:
     """Assert generated Cargo config and toolchain contracts."""
-    # The Cranelift backend reaches rustc through rustflags, never through the
-    # unstable Cargo `codegen-backend` profile key that stable Cargo rejects.
-    assert "-Zcodegen-backend=cranelift" in cargo_config, (
-        "expected generated cargo config to enable Cranelift through rustflags"
+    # LLVM is the only backend: no Cranelift flag, and never the unstable
+    # Cargo `codegen-backend` profile key that stable Cargo rejects.
+    assert "cranelift" not in cargo_config.lower(), (
+        "expected generated cargo config to carry no Cranelift flag"
     )
     assert "codegen-backend =" not in cargo_config, (
         "expected generated cargo config to avoid the unstable Cargo "
@@ -105,9 +105,6 @@ def _assert_cargo_config_contracts(
         assert "-Zthreads=8" in linux_flags, (
             "expected the Linux target rustflags to repeat the threads flag"
         )
-        assert "-Zcodegen-backend=cranelift" in linux_flags, (
-            "expected the Linux target rustflags to repeat the Cranelift flag"
-        )
         assert not _target_tables(cargo_config) - {
             """[target.'cfg(target_os = "linux")']"""
         }, (
@@ -123,8 +120,8 @@ def _assert_cargo_config_contracts(
             "expected generated cargo config to avoid mold for non-Linux targets"
         )
 
-    assert "rustc-codegen-cranelift-preview" in rust_toolchain, (
-        "expected generated rust-toolchain to include Cranelift component"
+    assert "cranelift" not in rust_toolchain, (
+        "expected generated rust-toolchain to omit the Cranelift component"
     )
     assert "llvm-tools-preview" in rust_toolchain, (
         "expected generated rust-toolchain to include llvm tools component"

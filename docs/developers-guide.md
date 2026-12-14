@@ -14,7 +14,7 @@ make test
 
 The target uses
 `uvx --with pytest-copier --with pyyaml --with syrupy --with
-make-parser --with hypothesis pytest tests/`,
+make-parser --with hypothesis --with freezegun pytest tests/`,
 so Python test dependencies must be added to that invocation before tests
 import them. Keep long runs logged through `tee` into `/tmp`, following the
 example in `AGENTS.md`.
@@ -31,21 +31,20 @@ shared `setup-rust` action's `rustflags` input. Coverage repeats that base when
 its explicit `RUSTFLAGS` adds the `lld` linker flag because an environment
 override replaces the value supplied during setup. The application release
 workflow follows the project's borrow-checker mode: a Polonius render releases
-on its dated nightly with `RUSTFLAGS=-Zpolonius=next`, and every other render
-releases on stable with an empty `RUSTFLAGS`. Both clear the Cranelift, thread,
-and mold development flags, so released artefacts carry only the flags their
-source needs. The `rustflags` capability first appears in
-`leynos/shared-actions` revision `47b337e4f230b591891656534d4ffad868131740`;
-using an older revision silently drops the input, so the Polonius contract
-verifies that the changed action references use one capability-bearing
-revision. That revision is now `1123a35f1cc7810f65bfffa5ea4c8b981d6c0090`,
-which also carries the ratchet floor, the `install-mold` and
-`install-clang-lld` inputs and `mutation-cargo.yml`'s `install-clang-lld`
-forward, so generated CI, coverage and mutation workflows provision `clang`,
-`lld`, and `mold` through those inputs rather than an `apt-get` step. The
-inputs install the packages on Linux and fail the job unless the tools resolve
-on `PATH`; they set no linker flag, so `.cargo/config.toml` and the coverage
-environment still choose the linker.
+on its dated nightly, and every other render releases on stable, each with an
+empty `RUSTFLAGS`. Both clear the thread and mold development flags, so
+released artefacts carry only the flags their source needs. The `rustflags`
+capability first appears in `leynos/shared-actions` revision
+`47b337e4f230b591891656534d4ffad868131740`; using an older revision silently
+drops the input, so the Polonius contract verifies that the changed action
+references use one capability-bearing revision. That revision is now
+`1123a35f1cc7810f65bfffa5ea4c8b981d6c0090`, which also carries the ratchet
+floor, the `install-mold` and `install-clang-lld` inputs and
+`mutation-cargo.yml`'s `install-clang-lld` forward, so generated CI, coverage
+and mutation workflows provision `clang`, `lld`, and `mold` through those
+inputs rather than an `apt-get` step. The inputs install the packages on Linux
+and fail the job unless the tools resolve on `PATH`; they set no linker flag, so
+`.cargo/config.toml` and the coverage environment still choose the linker.
 
 The parent CI workflows run on GitHub-hosted runners, where the shared
 `setup-rust` action gives sccache a local-disk directory under `runner.temp`,
@@ -252,6 +251,7 @@ projects:
 - `syrupy` for generated structured file snapshots in tests.
 - `make-parser` for generated Makefile structure assertions in tests.
 - `hypothesis` for generated-file schema helper property tests.
+- `freezegun` for freezing the clock when testing the nightly default.
 - Rust and Cargo through `rustup`.
 - cargo-nextest for generated fast test execution in CI, while generated
   Makefiles still fall back to `cargo test` for contributors.
@@ -266,9 +266,9 @@ projects:
   formatting.
 - `act` plus Docker or Podman for opt-in local GitHub Actions validation.
 
-The generated project itself uses Cranelift for debug code generation, Linux
-`mold` linking for development builds, and `lld` for coverage because coverage
-is driven by LLVM tooling.
+The generated project itself uses the LLVM backend, Linux `mold` linking for
+development builds, and `lld` for coverage because coverage is driven by LLVM
+tooling.
 
 ## Design Notes
 

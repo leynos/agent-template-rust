@@ -25,6 +25,8 @@ def render_project(
     dev_target: str = "x86_64-unknown-linux-gnu",
     github_repository: str | None = None,
     repository_url: str | None = None,
+    rust_nightly_date: str | None = None,
+    crates_io_categories: list[str] | None = None,
 ) -> CopierProject:
     """Render a generated Rust project with publishable metadata.
 
@@ -54,20 +56,25 @@ def render_project(
         Repository URL metadata. ``None`` keeps the template's default
         ``https://github.com/example/<package_name>``, from which Copier
         derives ``example/<package_name>``.
+    rust_nightly_date : str | None
+        Pinned nightly date. ``None`` omits the answer so Copier computes its
+        most-recent-Thursday default from the clock.
+    crates_io_categories : list[str] | None
+        crates.io category slugs. ``None`` uses ``["development-tools"]``.
 
     Returns
     -------
     CopierProject
         The rendered project fixture.
     """
-    answers: dict[str, str | int | bool] = {
+    answers: dict[str, str | int | bool | list[str]] = {
         "project_name": project_name,
         "package_name": package_name,
         "package_description": f"{project_name} package used by template tests.",
         "repository_url": f"https://github.com/example/{package_name}",
         "homepage_url": f"https://example.com/{package_name}",
         "package_keywords": "rust,template",
-        "package_categories": "development-tools",
+        "crates_io_categories": crates_io_categories or ["development-tools"],
         "license_holder": f"{project_name} Dev",
         "license_email": f"{package_name}@example.com",
         "flavour": flavour,
@@ -75,6 +82,8 @@ def render_project(
     }
     if enable_polonius is not None:
         answers["enable_polonius"] = enable_polonius
+    if rust_nightly_date is not None:
+        answers["rust_nightly_date"] = rust_nightly_date
     if github_repository is not None:
         answers["github_repository"] = github_repository
     if repository_url is not None:

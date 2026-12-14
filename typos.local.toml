@@ -34,6 +34,8 @@ ignore = [
   'Provided artifact name input during validation is empty',
   # Cargo's own environment variable.
   'CARGO_TERM_COLOR',
+  # A crates.io category slug that crates.io spells with American English.
+  'structural-modeling',
   # GitHub's pull_request event activity type.
   'types: \[[^]]*labeled[^]]*\]',
 ]

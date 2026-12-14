@@ -99,8 +99,8 @@ def test_polonius_contract_rejects_incorrect_coverage_log() -> None:
           echo "Coverage RUSTFLAGS: -D warnings"
       - name: Test and Measure Coverage
         env:
-          RUSTFLAGS: -Zpolonius=next -C link-arg=-fuse-ld=lld
-          RUSTDOCFLAGS: --cfg docsrs -D warnings -Zpolonius=next
+          RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
 """
 
     with pytest.raises(AssertionError, match="coverage log"):
@@ -123,19 +123,19 @@ def test_polonius_contract_rejects_a_pinned_release_toolchain(
       - uses: leynos/shared-actions/.github/actions/setup-rust@b804b69fa7f978cf9091b9d9bd5481d8ce58c2ea
         with:
           toolchain: {toolchain}
-          rustflags: -Zpolonius=next
+          rustflags: ''
       - name: Log Rust compiler configuration
         run: |
           rustc --version
           printf 'Base RUSTFLAGS: %s\\n' "$RUSTFLAGS"
       - name: Build release binary (cross)
         env:
-          RUSTFLAGS: -Zpolonius=next
+          RUSTFLAGS: ''
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: cc
         run: cross build --release
       - name: Build release binary (native)
         env:
-          RUSTFLAGS: -Zpolonius=next
+          RUSTFLAGS: ''
         run: cargo build --release
 """
 

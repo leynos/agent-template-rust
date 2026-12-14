@@ -23,7 +23,6 @@ def _assert_makefile_contracts(makefile: str) -> None:
         "coverage",
         "fmt",
         "install-build-tools",
-        "install-cranelift",
         "lint",
         "lint-actions",
         "lint-shell",
@@ -56,9 +55,7 @@ def _assert_makefile_contracts(makefile: str) -> None:
     assert "RUSTDOC_FLAGS ?=" in makefile, (
         "expected generated Makefile to preserve inherited Rustdoc flags"
     )
-    assert (
-        "RUSTDOC_FLAGS := --cfg docsrs -D warnings $(POLONIUS_FLAGS) $(RUSTDOC_FLAGS)"
-    ) in makefile, (
+    assert "RUSTDOC_FLAGS := --cfg docsrs -D warnings $(RUSTDOC_FLAGS)" in makefile, (
         "expected generated Makefile to require docsrs cfg and deny Rustdoc warnings"
     )
     assert (
@@ -169,13 +166,12 @@ def _assert_makefile_contracts(makefile: str) -> None:
     assert (
         "RUST_FLAGS := $(INHERITED_RUST_FLAGS) -D warnings $(RUST_FLAGS)" in makefile
     ), "expected generated Makefile flags to append inherited RUSTFLAGS"
-    assert "DEV_CODEGEN_FLAGS ?= -Zthreads=8 -Zcodegen-backend=cranelift" in makefile, (
-        "expected generated Makefile to route the development backend through "
-        "rustc flags"
+    assert "DEV_CODEGEN_FLAGS ?= -Zthreads=8\n" in makefile, (
+        "expected generated Makefile to route the thread flag through rustc flags"
     )
     assert (
-        "DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(POLONIUS_FLAGS) $(DEV_CODEGEN_FLAGS) "
-        "$(DEV_LINKER_FLAGS)" in makefile
+        "DEV_RUST_FLAGS ?= $(RUST_FLAGS) $(DEV_CODEGEN_FLAGS) $(DEV_LINKER_FLAGS)"
+        in makefile
     ), "expected generated development flags to compose codegen and linker flags"
     preflights = {
         "test": "check-build-tools",

@@ -19,7 +19,6 @@ from pytest_copier.plugin import CopierFixture
 
 from tests.helpers.build_tool_sandbox import (
     CHANNEL,
-    CRANELIFT,
     TEMPLATE_SCRIPTS,
     installed_component_lines,
     installer_env,
@@ -81,9 +80,7 @@ def test_checker_reports_a_missing_component(tmp_path: Path) -> None:
             sandbox,
             {
                 "FAKE_TOOLCHAINS": f"{CHANNEL}-x86_64-unknown-linux-gnu (default)",
-                "FAKE_COMPONENTS": installed_component_lines(
-                    ("rustfmt", "rustc-codegen-cranelift")
-                ),
+                "FAKE_COMPONENTS": installed_component_lines(("rustfmt",)),
             },
         ),
     )
@@ -96,10 +93,10 @@ def test_checker_reports_a_missing_component(tmp_path: Path) -> None:
 
 
 @requires_linux
-def test_coverage_check_ignores_cranelift_but_requires_lld(tmp_path: Path) -> None:
-    """Coverage preflight skips Cranelift and still requires the lld linker."""
+def test_coverage_check_requires_lld(tmp_path: Path) -> None:
+    """Coverage preflight requires the lld linker."""
     sandbox = make_sandbox(tmp_path)
-    write_workspace_pins(sandbox, components=("rustfmt", "clippy", CRANELIFT))
+    write_workspace_pins(sandbox)
     write_rustup_stub(sandbox)
     write_version_stub(sandbox, "clang", "clang version 19.1.0")
     lld = write_version_stub(sandbox, "ld.lld", "LLD 19.1.0")
@@ -115,9 +112,6 @@ def test_coverage_check_ignores_cranelift_but_requires_lld(tmp_path: Path) -> No
         TEMPLATE_SCRIPTS / "check-build-tools.sh", env, "--coverage-only"
     )
     assert passing.returncode == 0, passing.stderr
-    assert CRANELIFT not in passing.stderr, (
-        "expected coverage preflight to skip the Cranelift component"
-    )
 
     lld.unlink()
     failing = run_script(
@@ -139,9 +133,7 @@ def test_toolchain_only_check_skips_linkers(tmp_path: Path) -> None:
             sandbox,
             {
                 "FAKE_TOOLCHAINS": f"{CHANNEL}-x86_64-unknown-linux-gnu (default)",
-                "FAKE_COMPONENTS": installed_component_lines(
-                    ("rustfmt", "clippy", CRANELIFT)
-                ),
+                "FAKE_COMPONENTS": installed_component_lines(("rustfmt", "clippy")),
             },
         ),
         "--toolchain-only",
@@ -204,28 +196,10 @@ def test_installer_verifies_a_matching_archive_before_installing(
             "<unset>",
             (
                 f"toolchain install {CHANNEL} --profile minimal --component "
-                f"rustfmt,clippy,{CRANELIFT}"
+                "rustfmt,clippy"
             ),
         )
     ], f"expected one minimally provisioned toolchain install; calls={calls}"
-
-
-def test_installer_can_add_only_the_cranelift_component(tmp_path: Path) -> None:
-    """The Cranelift-only route adds one component to the pinned toolchain."""
-    sandbox = make_sandbox(tmp_path)
-    write_workspace_pins(sandbox)
-    write_rustup_stub(sandbox)
-
-    result = run_script(
-        TEMPLATE_SCRIPTS / "install-build-tools.sh",
-        installer_env(sandbox),
-        "--cranelift-only",
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert rustup_calls(sandbox) == [
-        ("<unset>", f"component add {CRANELIFT} --toolchain {CHANNEL}")
-    ], rustup_calls(sandbox)
 
 
 @requires_linux

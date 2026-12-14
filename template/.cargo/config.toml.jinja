@@ -11,15 +11,12 @@
 # its recipes set. Coverage, the Whitaker lint route and the release recipe
 # assign `RUSTFLAGS` without the development flags on purpose.
 #
-# Cranelift is selected through rustc's nightly flag rather than the unstable
-# Cargo `[profile.dev] codegen-backend` key. Stable Cargo cannot parse that
-# key, and a release build must parse this file; the rustflags route lets the
-# stable release recipe clear `RUSTFLAGS` and drop the nightly flags instead.
+# The nightly-only flags live in rustflags rather than in unstable Cargo
+# keys. Stable Cargo cannot parse those keys, and a release build must parse
+# this file; the rustflags route lets the stable release recipe clear
+# `RUSTFLAGS` and drop the nightly flags instead.
 [build]
-rustflags = [{% if enable_polonius %}"-Zpolonius=next", {% endif %}"-Zthreads=8", "-Zcodegen-backend=cranelift"]
-{% if enable_polonius -%}
-rustdocflags = ["-Zpolonius=next"]
-{% endif -%}
+rustflags = ["-Zthreads=8"]
 {% if dev_target and 'linux' in dev_target %}
 # `mold` ships for Linux only, and the `cfg` table matches every Linux target
 # rather than the requested development triple alone. The linker selection and
@@ -33,7 +30,7 @@ rustdocflags = ["-Zpolonius=next"]
 # repeat every development flag as well as the linker selection.
 [target.'cfg(target_os = "linux")']
 linker = "clang"
-rustflags = [{% if enable_polonius %}"-Zpolonius=next", {% endif %}"-Zthreads=8", "-Zcodegen-backend=cranelift", "-Clink-arg=-fuse-ld=mold"]
+rustflags = ["-Zthreads=8", "-Clink-arg=-fuse-ld=mold"]
 {% endif -%}
 {% if rust_nightly_date >= '2026-07-31' %}
 # Cargo coordinates metadata output itself on dated nightlies from 2026-07-31.
