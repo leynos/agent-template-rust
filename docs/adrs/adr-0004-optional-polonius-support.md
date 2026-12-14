@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted. Amended 2026-12-14 (Polonius Alpha is the default from
+nightly-2026-08-06); see the amendments below.
 
 ## Context
 

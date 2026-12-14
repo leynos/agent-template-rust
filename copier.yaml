@@ -247,14 +247,15 @@ license_year:
 # converts the local clock to a UTC epoch through `%z` and computes the Thursday
 # with integer arithmetic: 1970-01-01 was a Thursday, so the Thursday on or
 # before day N is N - N % 7. The final lines convert that day number to a
-# calendar date.
+# calendar date. The clock is read once, so a midnight cannot split the fields.
 rust_nightly_date:
   type: str
   default: >-
-    {%- set year = '%Y' | strftime | int -%}
-    {%- set yday = '%j' | strftime | int -%}
-    {%- set secs = ('%H' | strftime | int) * 3600 + ('%M' | strftime | int) * 60 + ('%S' | strftime | int) -%}
-    {%- set zone = '%z' | strftime -%}
+    {%- set clock = ('%Y %j %H %M %S %z' | strftime).split(' ') -%}
+    {%- set year = clock[0] | int -%}
+    {%- set yday = clock[1] | int -%}
+    {%- set secs = (clock[2] | int) * 3600 + (clock[3] | int) * 60 + (clock[4] | int) -%}
+    {%- set zone = clock[5] -%}
     {%- set offset = (1 if zone[0] == '+' else -1) * ((zone[1:3] | int) * 3600 + (zone[3:5] | int) * 60) -%}
     {%- set prior = year - 1 -%}
     {%- set jan_first = 365 * (year - 1970) + (prior // 4 - prior // 100 + prior // 400) - 477 -%}

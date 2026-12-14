@@ -56,8 +56,9 @@ Testing" section for behaviour, and promote surviving mutants into new tests.
 
 This project relies on the Polonius alpha analysis, which is the default on the
 dated nightly pinned in `rust-toolchain.toml` (2026-08-06 or later), so no
-compiler flag is involved and an overridden `RUSTFLAGS` cannot switch it off.
-See [the Polonius policy](polonius.md) for the borrow-centric API and audit-tag
+compiler flag is involved. An overridden `RUSTFLAGS` keeps the default unless
+it explicitly selects another checker, such as `-Zpolonius=off`. See
+[the Polonius policy](polonius.md) for the borrow-centric API and audit-tag
 conventions.
 
 Generated CI and coverage workflows pass `-D warnings` through the shared

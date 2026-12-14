@@ -99,6 +99,7 @@ def test_dependabot_groups_updates_and_applies_cooldowns(
     schedule = require_mapping(toolchain, "schedule", "rust-toolchain updates")
     assert schedule.get("interval") == "weekly", "expected a weekly check"
     assert schedule.get("day") == "thursday", "expected Thursday dated nightlies"
+    assert schedule.get("time") == "09:00", "expected the check after publication"
     assert schedule.get("timezone") == "Etc/UTC", "expected the schedule in UTC"
     assert "cooldown" not in toolchain, (
         "expected no cooldown: a weekly Thursday check already makes one redundant"

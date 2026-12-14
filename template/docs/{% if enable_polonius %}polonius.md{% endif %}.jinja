@@ -11,9 +11,9 @@ allowing internal APIs to model borrowing directly.
 The pinned nightly must be dated 2026-08-06 or later; generating the project
 with an earlier `rust_nightly_date` while Polonius is enabled is refused. The
 analysis comes from the toolchain, so Cargo, rust-analyzer, the Makefile and CI
-all use it without configuration, and an inherited `RUSTFLAGS` value cannot
-switch it off. A moving channel name is not evidence of which checker ran, so
-keep the dated pin.
+all use it without configuration, and an inherited `RUSTFLAGS` value keeps it
+unless the value explicitly selects another checker. A moving channel name is
+not evidence of which checker ran, so keep the dated pin.
 
 Release builds keep Polonius. The application release workflow selects the same
 dated nightly as development, so source that requires the borrow-checker
@@ -72,6 +72,8 @@ Cargo, which has no Polonius analysis and no nightly flags:
 RUSTFLAGS= cargo +stable check --all-targets --all-features
 ```
 
-A stable failure that the supported build passes establishes that the design
-genuinely requires Polonius; it does not make the supported build invalid. Run
-the complete behavioural suite under the normal configuration.
+A borrow-checker error at the changed form, which the supported build accepts,
+establishes that the design genuinely requires Polonius; it does not make the
+supported build invalid. Treat any other stable failure, such as a
+`#![feature]` attribute, a dependency or a compiler-version error, as
+inconclusive. Run the complete behavioural suite under the normal configuration.

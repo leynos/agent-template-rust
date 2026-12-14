@@ -14,7 +14,6 @@ import datetime as dt
 from pathlib import Path
 
 import pytest
-import tomllib
 import yaml
 from freezegun import freeze_time
 from pytest_copier.plugin import CopierFixture
@@ -163,7 +162,7 @@ def test_disabled_polonius_accepts_an_old_nightly(
 
 def _categories(project: Path) -> list[str]:
     """Return the rendered manifest's categories."""
-    manifest = tomllib.loads((project / "Cargo.toml").read_text("utf-8"))
+    manifest = parse_toml_file(project / "Cargo.toml")
     return list(manifest["package"]["categories"])
 
 
@@ -241,7 +240,7 @@ def test_categories_reject_an_unknown_slug(
 
 def _manifest(project: Path) -> dict[str, object]:
     """Return the rendered manifest's `[package]` table."""
-    manifest = tomllib.loads((project / "Cargo.toml").read_text("utf-8"))
+    manifest = parse_toml_file(project / "Cargo.toml")
     return dict(manifest["package"])
 
 
