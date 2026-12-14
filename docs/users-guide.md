@@ -253,15 +253,17 @@ full generated workflow locally on Linux.
 
 ## Dependency Updates
 
-Generated projects configure `.github/dependabot.yml` to check GitHub Actions,
-Cargo dependencies, and the pinned `rust-toolchain` file daily. It groups
+Generated projects configure `.github/dependabot.yml` to check GitHub Actions
+and Cargo dependencies daily, and the pinned `rust-toolchain` file weekly on
+Thursday at 09:00 UTC, once the Thursday-dated nightly is published. It groups
 shared-action callers into one pull request, routine GitHub Action minor and
 patch updates into another, and Cargo and toolchain minor and patch updates
 into further pull requests; a Cargo major update stays on its own pull request.
-Fresh releases cool down for seven days and Cargo major updates for fourteen,
-so a withdrawn or broken release is not adopted immediately. No `labels` list
-is configured, so Dependabot applies its default `dependencies` and ecosystem
-labels.
+Fresh action and Cargo releases cool down for seven days and Cargo major
+updates for fourteen, so a withdrawn or broken release is not adopted
+immediately. The toolchain entry has no cooldown, because its weekly schedule
+already makes one redundant. No `labels` list is configured, so Dependabot
+applies its default `dependencies` and ecosystem labels.
 
 ## Delayed Pull Request Comment
 
