@@ -142,16 +142,14 @@ AMENDMENT_PROCESS_GUIDANCE = (
         "them to describe later behaviour."
     ),
     (
-        "For a clarification that does not change the decision, amend the ADR in "
-        "place, update its `Date`, and record the change in an `## Amendment` "
-        "section that states the date and what was clarified."
+        "When an accepted ADR needs a targeted correction rather than replacement, "
+        "add an `Amended by ADR-nnnn (YYYY-MM-DD)` banner to its Status section and "
+        "an `## Amendments` section that preserves the original decision as history."
     ),
     (
-        "For a changed decision, create a new ADR with the next sequence number. "
-        "State `Supersedes: [ADR-NNN](adr-NNN-short-description.md)` in the new "
-        "record, and change the superseded record's `Status` to `Superseded by "
-        "[ADR-MMM](adr-MMM-short-description.md)` without deleting the original "
-        "record."
+        "For a changed decision, create a new ADR with the next sequence number and "
+        "link to the decision it supersedes. Set the original ADR's status to "
+        "`Superseded` and link to the new ADR. Preserve both records."
     ),
     (
         "Link the replacing ADR from every design document and index that "
