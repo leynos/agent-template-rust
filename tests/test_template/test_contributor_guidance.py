@@ -124,6 +124,59 @@ PLANNING_AND_BOUNDARY_GUIDANCE = (
     ),
 )
 
+COMMENTS_AND_DEFERRED_WORK_GUIDANCE = """\
+## Comments and deferred work
+
+- **Code before commentary.** Use expressive names, coherent abstractions,
+  explicit domain models, and enforceable contracts in preference to explanatory
+  prose. Refactor avoidable complexity rather than documenting it.
+- **Document irreducible rationale.** Preserve useful explanations of external
+  constraints, contractual semantics, safety obligations, mathematical
+  reasoning, and substantive design decisions. Do not narrate the implementation
+  or rationalize remediable deficiencies.
+- **Enforce invariants.** Where a comment describes a requirement that types,
+  ownership, encapsulation, validation, tests, or static analysis could enforce,
+  prefer a proportionate enforcement mechanism.
+- **Track deferred work locally.** Every actionable `TODO`, `FIXME`, `HACK`,
+  `XXX`, or equivalent marker must reference an open issue in the repository's
+  issue tracker. Reuse existing issues where applicable. Do not use comments as
+  a backlog.
+- **Track external blockers locally.** An external issue reference does not
+  replace a local tracking issue. Record the external dependency, its impact,
+  and the conditions under which the workaround can be removed.
+- **Distinguish exceptions from deferred fixes.** Required diagnostic
+  suppressions must carry a specific justification, not a spurious `TODO` or
+  `FIXME`. Temporary suppressions must reference a local issue tracking their
+  removal. Address the underlying deficiency rather than suppressing valid
+  diagnostics.
+- **Reconcile action markers.** When modifying affected code or upgrading
+  dependencies, verify associated tracking issues. Remove obsolete markers and
+  retire resolved workarounds when the supported dependency and toolchain ranges
+  permit. Reconcile closed or superseded local issues against the
+  implementation.
+- **Respect scope.** Resolve deficiencies within the authorized scope. Record
+  substantial out-of-scope findings as separate, locally tracked work;
+  consolidate trivial related findings. Do not expand an unrelated change merely
+  to eliminate comments.
+
+- **Before review:** Inspect the complete diff, including tests, fixtures,
+  scripts, examples, and documentation. Check file-size limits, module
+  documentation, doc-comment placement, assertion diagnostics, duplicated test
+  setup, and applicable spelling and formatting gates. Inspect new and modified
+  comments, action markers, workarounds, and diagnostic suppressions. Confirm
+  that they comply with the comments and deferred-work policy. Link relevant
+  roadmap entries, issues, and the ExecPlan in the PR description.
+
+- Use item-scoped `#[expect(lint, reason = "...")]`; blanket allowances and
+  artificial references that hide unused code are forbidden. Narrow feature and
+  test-support compilation boundaries instead. Delete unused helpers unless
+  concrete tracked work justifies a temporary expectation. Apply the comments
+  and deferred-work policy to every diagnostic suppression: give enduring
+  exceptions a specific reason and link temporary exceptions to an open local
+  issue. Use a narrowly scoped `#[allow(lint, reason = "...")]` only as a last
+  resort when a verified toolchain or macro limitation prevents an expectation.
+"""
+
 DECISION_HISTORY_REFERENCE = (
     (
         "**Decision history:** Preserve accepted ADR decisions; record subsequent "
@@ -260,6 +313,50 @@ def test_rendered_agents_retains_planning_and_boundary_contracts(
     agents = read_generated_text(project / "AGENTS.md")
 
     _assert_guidance_blocks(agents, PLANNING_AND_BOUNDARY_GUIDANCE)
+
+
+@pytest.mark.parametrize("flavour", ("lib", "app"))
+@pytest.mark.parametrize("enable_polonius", (False, True))
+def test_rendered_comments_and_deferred_work_policy(
+    tmp_path: Path, copier: CopierFixture, flavour: str, enable_polonius: bool
+) -> None:
+    """All renders retain the policy and ship no untracked scaffold work."""
+    project = render_project(
+        tmp_path,
+        copier,
+        project_name="CommentPolicyExample",
+        package_name="comment_policy_example",
+        flavour=flavour,
+        enable_polonius=enable_polonius,
+    )
+    agents = read_generated_text(project / "AGENTS.md")
+    _assert_guidance_blocks(
+        agents, tuple(sorted(_guidance_blocks(COMMENTS_AND_DEFERRED_WORK_GUIDANCE)))
+    )
+    assert "Comment *why*, not *what*" not in agents, (
+        "rendered guidance must not encourage explaining avoidable complexity"
+    )
+    developer_guide = read_generated_text(project / "docs" / "developers-guide.md")
+    fixture_guide = read_generated_text(
+        project / "docs" / "rust-testing-with-rstest-fixtures.md"
+    )
+    assert "An upstream fix being merged, released, and usable" in _normalized(
+        developer_guide
+    ), "developer guide must distinguish upstream and downstream resolution"
+    assert "Track its removal in an open local issue" in _normalized(fixture_guide), (
+        "fixture exceptions must not rely solely on upstream references"
+    )
+    paths = ("src/lib.rs", "src/main.rs") if flavour == "app" else ("src/lib.rs",)
+    for path in paths:
+        scaffold = read_generated_text(project / path)
+        assert not any(
+            marker in scaffold for marker in ("TODO", "FIXME", "HACK", "XXX")
+        ), f"{path} must not ship untracked deferred work"
+    if flavour == "app":
+        main = read_generated_text(project / "src/main.rs")
+        assert "Greeting is intentional command output on stdout" in main, (
+            "the scaffold's stdout exception must describe intentional output"
+        )
 
 
 def test_rendered_agents_links_documented_adr_amendment_process(
