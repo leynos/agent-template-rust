@@ -286,7 +286,7 @@ def test_default_and_coverage_runs_leave_compile_targets_to_the_ui_lane(
         "expected the default run to exclude compile-time targets\n"
         f"output:\n{_output(default_run)}"
     )
-    assert "compile_accept" not in _output(default_run), (
+    assert "accepts_the_supported_shape" not in _output(default_run), (
         "expected the default run not to repeat the UI lane's nested build\n"
         f"output:\n{_output(default_run)}"
     )
@@ -295,7 +295,7 @@ def test_default_and_coverage_runs_leave_compile_targets_to_the_ui_lane(
     assert ui_run.returncode == 0, (
         f"expected the UI lane to run a trybuild target\noutput:\n{_output(ui_run)}"
     )
-    assert "compile_accept" in _output(ui_run), (
+    assert "accepts_the_supported_shape" in _output(ui_run), (
         f"expected the UI lane to run the trybuild target\noutput:\n{_output(ui_run)}"
     )
 

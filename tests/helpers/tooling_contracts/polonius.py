@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import Any
-
 import tomllib
+from typing import Any
 
 from tests.helpers.generated_files import (
     parse_yaml_mapping,
