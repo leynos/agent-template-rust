@@ -26,6 +26,9 @@ from tests.helpers.tooling_contracts import (
     assert_setup_rust_revision_consistency,
 )
 from tests.helpers.tooling_contracts.polonius import (
+    PoloniusDocumentation,
+    RustConfiguration,
+    RustWorkflows,
     _assert_coverage_workflow,
     _assert_release_workflow,
     _assert_setup_rust_rustflags,
@@ -89,22 +92,30 @@ def test_polonius_contract_rejects_missing_setup_rustflags() -> None:
         _assert_setup_rust_rustflags(workflow, "build-test", enabled=True)
 
 
-def test_polonius_contract_rejects_incorrect_coverage_log() -> None:
-    """Reject a coverage diagnostic that reports the wrong flags."""
-    workflow = """jobs:
+@pytest.mark.parametrize(
+    ("log_flags", "rustdoc_flags", "enabled", "diagnostic"),
+    [
+        ("-D warnings", "--cfg docsrs -D warnings", True, "coverage log"),
+        ("-D warnings -C link-arg=-fuse-ld=lld", "-D warnings", False, "RUSTDOCFLAGS"),
+    ],
+)
+def test_polonius_contract_rejects_incorrect_coverage_diagnostics(
+    log_flags: str, rustdoc_flags: str, enabled: bool, diagnostic: str
+) -> None:
+    """Reject incorrect coverage linker logs and doctest flags."""
+    workflow = f"""jobs:
   build-test:
     steps:
       - name: Log coverage linker configuration
         run: |
-          echo "Coverage RUSTFLAGS: -D warnings"
+          echo "Coverage RUSTFLAGS: {log_flags}"
       - name: Test and Measure Coverage
         env:
           RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld
-          RUSTDOCFLAGS: --cfg docsrs -D warnings
+          RUSTDOCFLAGS: {rustdoc_flags}
 """
-
-    with pytest.raises(AssertionError, match="coverage log"):
-        _assert_coverage_workflow(workflow, "build-test", enabled=True)
+    with pytest.raises(AssertionError, match=diagnostic):
+        _assert_coverage_workflow(workflow, "build-test", enabled=enabled)
 
 
 @pytest.mark.parametrize("toolchain", ["stable", "nightly-2026-01-01"])
@@ -141,24 +152,6 @@ def test_polonius_contract_rejects_a_pinned_release_toolchain(
 
     with pytest.raises(AssertionError, match="release setup-rust toolchain input"):
         _assert_release_workflow(workflow, enabled=True)
-
-
-def test_polonius_contract_rejects_incorrect_coverage_rustdocflags() -> None:
-    """Reject a coverage step whose doctest flags differ from make test's."""
-    workflow = """jobs:
-  build-test:
-    steps:
-      - name: Log coverage linker configuration
-        run: |
-          echo "Coverage RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld"
-      - name: Test and Measure Coverage
-        env:
-          RUSTFLAGS: -D warnings -C link-arg=-fuse-ld=lld
-          RUSTDOCFLAGS: -D warnings
-"""
-
-    with pytest.raises(AssertionError, match="RUSTDOCFLAGS"):
-        _assert_coverage_workflow(workflow, "build-test", enabled=False)
 
 
 @pytest.mark.parametrize("scope_input", ["all-targets", "all-features", "doctests"])
@@ -210,7 +203,7 @@ def test_polonius_contract_rejects_the_flag_in_a_stable_release() -> None:
 
 
 @pytest.mark.parametrize(
-    ("flavour", "dev_target", "enable_polonius"),
+    "case",
     [
         (LIB, "x86_64-unknown-linux-gnu", False),
         (APP, "x86_64-unknown-linux-gnu", True),
@@ -221,11 +214,10 @@ def test_polonius_contract_rejects_the_flag_in_a_stable_release() -> None:
 def test_generated_tooling_contracts(
     tmp_path: Path,
     copier: CopierFixture,
-    flavour: str,
-    dev_target: str,
-    enable_polonius: bool,
+    case: tuple[str, str, bool],
 ) -> None:
     """Generated projects include the requested Rust tooling contracts."""
+    flavour, dev_target, enable_polonius = case
     project = render_project(
         tmp_path,
         copier,
@@ -240,6 +232,12 @@ def test_generated_tooling_contracts(
     project.run("mbake validate Makefile")
     project.run("cargo metadata --format-version=1 --no-deps")
 
+    _assert_rendered_tooling(project.path, case)
+
+
+def _assert_rendered_tooling(project: Path, case: tuple[str, str, bool]) -> None:
+    """Inspect the generated configuration and contributor documentation."""
+    flavour, dev_target, enable_polonius = case
     cargo = parse_toml_file(project / "Cargo.toml")
     package = require_mapping(cargo, "package", "Cargo.toml")
     metadata = require_optional_mapping(package, "metadata", "Cargo.toml package")
@@ -263,11 +261,8 @@ def test_generated_tooling_contracts(
         project / ".github/workflows/mutation-testing.yml"
     )
     docs_contents = read_generated_text(project / "docs/contents.md")
-    developers_guide = read_generated_text(project / "docs/developers-guide.md")
     repository_layout = read_generated_text(project / "docs/repository-layout.md")
     readme = read_generated_text(project / "README.md")
-    users_guide = read_generated_text(project / "docs/users-guide.md")
-    agents = read_generated_text(project / "AGENTS.md")
     rust_toolchain = read_generated_text(project / "rust-toolchain.toml")
     test_stub = read_generated_text(project / "tests/stub.rs")
     typos_overlay = read_generated_text(project / "typos.local.toml")
@@ -277,18 +272,6 @@ def test_generated_tooling_contracts(
         read_generated_text(project / ".github/workflows/release.yml")
         if flavour == APP
         else None
-    )
-    assert_setup_rust_revision_consistency(
-        {
-            "CI workflow": ci_workflow,
-            "coverage-main workflow": coverage_main_workflow,
-            "audit workflow": audit_workflow,
-            "release workflow": release_workflow,
-        }
-    )
-    polonius_path = project / "docs/polonius.md"
-    polonius_doc = (
-        read_generated_text(polonius_path) if polonius_path.exists() else None
     )
     assert_generated_tooling_contracts(
         package=package,
@@ -309,30 +292,74 @@ def test_generated_tooling_contracts(
         test_stub=test_stub,
         release_workflow=release_workflow,
     )
-    assert_coverage_main_workflow_contract(coverage_main_workflow)
-    assert_coverage_backstop_workflow_contract(coverage_backstop_workflow)
-    assert_polonius_toolchain_contracts(
-        enabled=enable_polonius,
-        dev_target=dev_target,
-        cargo_config=cargo_config,
-        makefile=makefile,
-        rust_toolchain=rust_toolchain,
-        ci_workflow=ci_workflow,
-        coverage_main_workflow=coverage_main_workflow,
-        audit_workflow=audit_workflow,
-        release_workflow=release_workflow,
-        agents=agents,
-        readme=readme,
-        docs_contents=docs_contents,
-        repository_layout=repository_layout,
-        developers_guide=developers_guide,
-        users_guide=users_guide,
-        polonius_doc=polonius_doc,
+    _assert_rendered_coverage(
+        RustWorkflows(
+            ci_workflow, coverage_main_workflow, audit_workflow, release_workflow
+        ),
+        coverage_backstop_workflow,
     )
+    _assert_rendered_polonius(project, enable_polonius, dev_target)
     assert 'accepted = ["mold", "Polonius"]' in typos_overlay
     assert "`[^`\\n]+`" in typos_overlay, (
         "expected the overlay to keep the inline-code mask the previous "
         "dictionary snapshot provided"
+    )
+
+
+def _assert_rendered_coverage(
+    workflows: RustWorkflows, coverage_backstop_workflow: str
+) -> None:
+    """Assert shared action revisions and both coverage workflows agree."""
+    assert_setup_rust_revision_consistency(
+        {
+            "CI workflow": workflows.ci_workflow,
+            "coverage-main workflow": workflows.coverage_main_workflow,
+            "audit workflow": workflows.audit_workflow,
+            "release workflow": workflows.release_workflow,
+        }
+    )
+    assert_coverage_main_workflow_contract(workflows.coverage_main_workflow)
+    assert_coverage_backstop_workflow_contract(coverage_backstop_workflow)
+
+
+def _assert_rendered_polonius(
+    project: Path, expected_enabled: bool, dev_target: str
+) -> None:
+    """Assert Polonius configuration and documentation across rendered surfaces."""
+    release_path = project / ".github/workflows/release.yml"
+    polonius_path = project / "docs/polonius.md"
+
+    assert_polonius_toolchain_contracts(
+        enabled=expected_enabled,
+        configuration=RustConfiguration(
+            dev_target=dev_target,
+            cargo_config=read_generated_text(project / ".cargo/config.toml"),
+            makefile=read_generated_text(project / "Makefile"),
+            rust_toolchain=read_generated_text(project / "rust-toolchain.toml"),
+        ),
+        workflows=RustWorkflows(
+            ci_workflow=read_generated_text(project / ".github/workflows/ci.yml"),
+            coverage_main_workflow=read_generated_text(
+                project / ".github/workflows/coverage-main.yml"
+            ),
+            audit_workflow=read_generated_text(project / ".github/workflows/audit.yml"),
+            release_workflow=(
+                read_generated_text(release_path) if release_path.exists() else None
+            ),
+        ),
+        documentation=PoloniusDocumentation(
+            agents=read_generated_text(project / "AGENTS.md"),
+            readme=read_generated_text(project / "README.md"),
+            docs_contents=read_generated_text(project / "docs/contents.md"),
+            repository_layout=read_generated_text(
+                project / "docs/repository-layout.md"
+            ),
+            developers_guide=read_generated_text(project / "docs/developers-guide.md"),
+            users_guide=read_generated_text(project / "docs/users-guide.md"),
+            polonius_doc=(
+                read_generated_text(polonius_path) if polonius_path.exists() else None
+            ),
+        ),
     )
 
 
@@ -359,33 +386,7 @@ def test_polonius_flag_invariant_across_rendered_configuration_space(
         dev_target=dev_target,
     )
     expected_enabled = flavour == APP if enable_polonius is None else enable_polonius
-    release_path = project / ".github/workflows/release.yml"
-    polonius_path = project / "docs/polonius.md"
-
-    assert_polonius_toolchain_contracts(
-        enabled=expected_enabled,
-        dev_target=dev_target,
-        cargo_config=read_generated_text(project / ".cargo/config.toml"),
-        makefile=read_generated_text(project / "Makefile"),
-        rust_toolchain=read_generated_text(project / "rust-toolchain.toml"),
-        ci_workflow=read_generated_text(project / ".github/workflows/ci.yml"),
-        coverage_main_workflow=read_generated_text(
-            project / ".github/workflows/coverage-main.yml"
-        ),
-        audit_workflow=read_generated_text(project / ".github/workflows/audit.yml"),
-        release_workflow=(
-            read_generated_text(release_path) if release_path.exists() else None
-        ),
-        agents=read_generated_text(project / "AGENTS.md"),
-        readme=read_generated_text(project / "README.md"),
-        docs_contents=read_generated_text(project / "docs/contents.md"),
-        repository_layout=read_generated_text(project / "docs/repository-layout.md"),
-        developers_guide=read_generated_text(project / "docs/developers-guide.md"),
-        users_guide=read_generated_text(project / "docs/users-guide.md"),
-        polonius_doc=(
-            read_generated_text(polonius_path) if polonius_path.exists() else None
-        ),
-    )
+    _assert_rendered_polonius(project.path, expected_enabled, dev_target)
 
 
 def test_ci_contract_rejects_unguarded_duplicate_audit_step(

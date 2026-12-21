@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from dataclasses import dataclass
 from typing import Any
 
 from tests.helpers.generated_files import (
@@ -25,16 +26,21 @@ _SHARED_ACTION_USES_RE = re.compile(
 )
 
 
-def _named_step(workflow: str, job_name: str, step_name: str) -> dict[str, Any]:
-    """Return one named step from a rendered workflow."""
+def _workflow_steps(workflow: str, job_name: str) -> list[dict[str, Any]]:
+    """Return the mapping steps from a rendered workflow job."""
     parsed = parse_yaml_mapping(workflow, f"{job_name} workflow")
     jobs = require_mapping(parsed, "jobs", f"{job_name} workflow")
     job = require_mapping(jobs, job_name, f"{job_name} workflow jobs")
     steps = require_sequence(job, "steps", f"{job_name} workflow job")
+    return [step for step in steps if isinstance(step, dict)]
+
+
+def _named_step(workflow: str, job_name: str, step_name: str) -> dict[str, Any]:
+    """Return one named step from a rendered workflow."""
     matches = [
         step
-        for step in steps
-        if isinstance(step, dict) and step.get("name") == step_name
+        for step in _workflow_steps(workflow, job_name)
+        if step.get("name") == step_name
     ]
     assert len(matches) == 1, f"expected one {step_name!r} step in {job_name}"
     return matches[0]
@@ -42,15 +48,10 @@ def _named_step(workflow: str, job_name: str, step_name: str) -> dict[str, Any]:
 
 def _setup_rust_step(workflow: str, job_name: str) -> dict[str, Any]:
     """Return the setup-rust step from a rendered workflow job."""
-    parsed = parse_yaml_mapping(workflow, f"{job_name} workflow")
-    jobs = require_mapping(parsed, "jobs", f"{job_name} workflow")
-    job = require_mapping(jobs, job_name, f"{job_name} workflow jobs")
-    steps = require_sequence(job, "steps", f"{job_name} job")
     matches = [
         step
-        for step in steps
-        if isinstance(step, dict)
-        and _SETUP_RUST_USES_RE.fullmatch(str(step.get("uses", "")))
+        for step in _workflow_steps(workflow, job_name)
+        if _SETUP_RUST_USES_RE.fullmatch(str(step.get("uses", "")))
     ]
     assert len(matches) == 1, f"expected one setup-rust step in {job_name} workflow"
     return matches[0]
@@ -146,6 +147,13 @@ def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
     assert "RUSTDOC_FLAGS := --cfg docsrs -D warnings $(RUSTDOC_FLAGS)" in makefile, (
         "RUSTDOC_FLAGS must require -D warnings while preserving inherited flags"
     )
+    _assert_development_linker(makefile, dev_target=dev_target)
+    _assert_compile_recipes(makefile)
+    _assert_rustdoc_recipes(makefile)
+
+
+def _assert_development_linker(makefile: str, *, dev_target: str) -> None:
+    """Assert development linker selection follows the target platform."""
     linker_default = next(
         line for line in makefile.splitlines() if line.startswith("DEV_LINKER_FLAGS ?=")
     )
@@ -154,6 +162,10 @@ def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
         assert "-fuse-ld=mold" in linker_default
     else:
         assert linker_default == "DEV_LINKER_FLAGS ?="
+
+
+def _assert_compile_recipes(makefile: str) -> None:
+    """Assert every compilation recipe uses its composed flag route."""
     compile_lines = [
         line
         for line in makefile.splitlines()
@@ -169,6 +181,11 @@ def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
     assert all(
         any(route in line for route in composed_routes) for line in compile_lines
     ), f"compile recipes must use composed Rust flags: {compile_lines!r}"
+    _assert_specialized_recipes(makefile)
+
+
+def _assert_specialized_recipes(makefile: str) -> None:
+    """Assert nondevelopment recipes select independent compiler flags."""
     coverage_recipe = makefile.partition("coverage:")[2].partition("\n\n")[0]
     assert 'RUSTFLAGS="$(COVERAGE_RUST_FLAGS)"' in coverage_recipe, (
         "coverage recipe must use composed coverage Rust flags"
@@ -195,6 +212,10 @@ def _assert_makefile(makefile: str, *, enabled: bool, dev_target: str) -> None:
         assert "codegen" not in recipe, (
             f"{route_name} must stay free of the development codegen backend"
         )
+
+
+def _assert_rustdoc_recipes(makefile: str) -> None:
+    """Assert documentation recipes preserve inherited rustdoc flags."""
     rustdoc_lines = [
         line
         for line in makefile.splitlines()
@@ -334,111 +355,112 @@ def _assert_release_workflow(release_workflow: str, *, enabled: bool) -> None:
     _assert_rust_setup_log(release_workflow, "build")
 
 
+@dataclass(frozen=True)
+class RustConfiguration:
+    """Rendered Rust configuration files."""
+
+    dev_target: str
+    cargo_config: str
+    makefile: str
+    rust_toolchain: str
+
+
+@dataclass(frozen=True)
+class RustWorkflows:
+    """Rendered workflows that compile Rust."""
+
+    ci_workflow: str
+    coverage_main_workflow: str
+    audit_workflow: str
+    release_workflow: str | None
+
+
+@dataclass(frozen=True)
+class PoloniusDocumentation:
+    """Rendered documentation surfaces that describe Polonius."""
+
+    agents: str
+    readme: str
+    docs_contents: str
+    repository_layout: str
+    developers_guide: str
+    users_guide: str
+    polonius_doc: str | None
+
+
 def assert_polonius_toolchain_contracts(
     *,
     enabled: bool,
-    dev_target: str,
-    cargo_config: str,
-    makefile: str,
-    rust_toolchain: str,
-    ci_workflow: str,
-    coverage_main_workflow: str,
-    audit_workflow: str,
-    release_workflow: str | None,
-    agents: str,
-    readme: str,
-    docs_contents: str,
-    repository_layout: str,
-    developers_guide: str,
-    users_guide: str,
-    polonius_doc: str | None,
+    configuration: RustConfiguration,
+    workflows: RustWorkflows,
+    documentation: PoloniusDocumentation,
 ) -> None:
-    """Assert the selected Polonius state across generated project surfaces.
+    """Assert Polonius selection across configuration, workflows and guidance."""
+    _assert_build_configuration(
+        configuration, workflows, enabled=enabled, dev_target=configuration.dev_target
+    )
+    _assert_polonius_documentation(
+        configuration.rust_toolchain, documentation, enabled=enabled
+    )
 
-    Parameters
-    ----------
-    enabled : bool
-        Expected Polonius selection for the rendered project.
-    dev_target : str
-        Development target represented in the rendered Cargo and Make files.
-    cargo_config : str
-        Rendered Cargo configuration.
-    makefile : str
-        Rendered Makefile.
-    rust_toolchain : str
-        Rendered Rust toolchain configuration.
-    ci_workflow : str
-        Rendered Continuous Integration workflow.
-    coverage_main_workflow : str
-        Rendered main-branch coverage workflow.
-    audit_workflow : str
-        Rendered scheduled dependency audit workflow.
-    release_workflow : str | None
-        Rendered release workflow, or ``None`` when the project has none.
-    agents : str
-        Rendered agent guidance.
-    readme : str
-        Rendered project README.
-    docs_contents : str
-        Rendered documentation contents page.
-    repository_layout : str
-        Rendered repository layout documentation.
-    developers_guide : str
-        Rendered developers guide.
-    users_guide : str
-        Rendered users guide.
-    polonius_doc : str | None
-        Rendered Polonius policy, or ``None`` when Polonius is disabled.
 
-    Raises
-    ------
-    AssertionError
-        If any rendered surface does not match the selected Polonius state.
-    """
-    _assert_cargo_config(cargo_config, enabled=enabled, dev_target=dev_target)
-    _assert_makefile(makefile, enabled=enabled, dev_target=dev_target)
-    _assert_setup_rust_rustflags(ci_workflow, "build-test", enabled=enabled)
+def _assert_build_configuration(
+    configuration: RustConfiguration,
+    workflows: RustWorkflows,
+    *,
+    enabled: bool,
+    dev_target: str,
+) -> None:
+    """Assert compilation routes and workflow inputs for the selected mode."""
+    _assert_cargo_config(
+        configuration.cargo_config, enabled=enabled, dev_target=dev_target
+    )
+    _assert_makefile(configuration.makefile, enabled=enabled, dev_target=dev_target)
+    _assert_setup_rust_rustflags(workflows.ci_workflow, "build-test", enabled=enabled)
     _assert_setup_rust_rustflags(
-        coverage_main_workflow, "coverage-upload", enabled=enabled
+        workflows.coverage_main_workflow, "coverage-upload", enabled=enabled
     )
-    _assert_rust_setup_log(ci_workflow, "build-test")
-    _assert_rust_setup_log(coverage_main_workflow, "coverage-upload")
-    _assert_shared_action_passthrough_revision(ci_workflow, "CI workflow")
+    _assert_rust_setup_log(workflows.ci_workflow, "build-test")
+    _assert_rust_setup_log(workflows.coverage_main_workflow, "coverage-upload")
+    _assert_shared_action_passthrough_revision(workflows.ci_workflow, "CI workflow")
     _assert_shared_action_passthrough_revision(
-        coverage_main_workflow, "coverage-main workflow"
+        workflows.coverage_main_workflow, "coverage-main workflow"
     )
-    _assert_shared_action_passthrough_revision(audit_workflow, "audit workflow")
-    _assert_coverage_workflow(ci_workflow, "build-test", enabled=enabled)
+    _assert_shared_action_passthrough_revision(
+        workflows.audit_workflow, "audit workflow"
+    )
+    _assert_coverage_workflow(workflows.ci_workflow, "build-test", enabled=enabled)
     _assert_coverage_workflow(
-        coverage_main_workflow, "coverage-upload", enabled=enabled
+        workflows.coverage_main_workflow, "coverage-upload", enabled=enabled
     )
-    if release_workflow is not None:
-        _assert_shared_action_passthrough_revision(release_workflow, "release workflow")
-        _assert_release_workflow(release_workflow, enabled=enabled)
+    if workflows.release_workflow is not None:
+        _assert_shared_action_passthrough_revision(
+            workflows.release_workflow, "release workflow"
+        )
+        _assert_release_workflow(workflows.release_workflow, enabled=enabled)
 
+
+def _assert_polonius_documentation(
+    rust_toolchain: str,
+    documentation: PoloniusDocumentation,
+    *,
+    enabled: bool,
+) -> None:
+    """Assert enabled and disabled modes agree across all guidance surfaces."""
     if enabled:
         assert "Polonius alpha" in rust_toolchain
-        assert polonius_doc is not None
-        assert POLONIUS_DEFAULT_NIGHTLY in polonius_doc
-        assert "+stable" in polonius_doc
-        for surface in (
-            agents,
-            readme,
-            docs_contents,
-            repository_layout,
-            developers_guide,
-            users_guide,
-        ):
-            assert "Polonius" in surface
+        assert documentation.polonius_doc is not None
+        assert POLONIUS_DEFAULT_NIGHTLY in documentation.polonius_doc
+        assert "+stable" in documentation.polonius_doc
     else:
         assert "Polonius" not in rust_toolchain
-        assert polonius_doc is None
-        for surface in (
-            agents,
-            readme,
-            docs_contents,
-            repository_layout,
-            developers_guide,
-            users_guide,
-        ):
-            assert "Polonius" not in surface
+        assert documentation.polonius_doc is None
+    for surface in (
+        documentation.agents,
+        documentation.readme,
+        documentation.docs_contents,
+        documentation.repository_layout,
+        documentation.developers_guide,
+        documentation.users_guide,
+    ):
+        assert ("Polonius" in surface) == enabled

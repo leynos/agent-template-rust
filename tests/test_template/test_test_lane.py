@@ -185,6 +185,11 @@ def test_rendered_nextest_configuration_bounds_test_execution(
         "configuration, so the checked-in default profile must not select "
         "compile-time targets by a binary filter that may name nothing"
     )
+    _assert_compile_target_selection(project.path, config)
+
+
+def _assert_compile_target_selection(project: Path, config: dict) -> None:
+    """Assert compile target selection leaves ordinary profiles unrestricted."""
     active_lines = [
         line
         for line in (project / ".config/nextest.toml")
@@ -421,6 +426,12 @@ def test_coverage_exclusion_narrows_the_profile_and_keeps_target_files(
         "deselected, and an explicit [[test]] declaration still points at it"
     )
 
+    _assert_coverage_and_ui_selection(root)
+    _assert_exclusion_repetition(root, script, config_path)
+
+
+def _assert_coverage_and_ui_selection(root: Path) -> None:
+    """Assert coverage skips UI tests while the UI profile still selects them."""
     coverage_run = _run_in_project(root, "cargo", "nextest", "run", "--all-features")
     assert coverage_run.returncode == 0, (
         "expected the filterless workspace run the coverage action performs to "
@@ -456,6 +467,9 @@ def test_coverage_exclusion_narrows_the_profile_and_keeps_target_files(
         f"output:\n{_output(ui_listed)}"
     )
 
+
+def _assert_exclusion_repetition(root: Path, script: Path, config_path: Path) -> None:
+    """Assert repeat runs are idempotent and preserve an existing custom filter."""
     repeated = _run_in_project(root, str(script))
     assert repeated.returncode == 0, (
         f"expected a repeated exclusion to succeed\noutput:\n{_output(repeated)}"
