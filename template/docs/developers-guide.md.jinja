@@ -65,9 +65,9 @@ issue. Remove obsolete markers once the corresponding work has landed; if the
 local issue is closed or superseded but the work remains, reconcile the tracker.
 
 For Rust lints, first address the cause. Prefer an item-scoped
-`#[expect(lint, reason = "...")]` with a specific justification. An intentional,
-enduring exception needs a reason, not a `TODO` or `FIXME`. A temporary
-exception must also reference an open local issue in its reason. Use
+`#[expect(lint, reason = "...")]` with a specific justification. An
+intentional, enduring exception needs a reason, not a `TODO` or `FIXME`. A
+temporary exception must also reference an open local issue in its reason. Use
 `#[allow(lint, reason = "...")]` only when a verified macro or toolchain
 limitation prevents an expectation; keep it narrowly scoped. Do not relax
 correctness or safety checks merely to pass a gate.
