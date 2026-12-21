@@ -357,7 +357,19 @@ def _assert_release_workflow(release_workflow: str, *, enabled: bool) -> None:
 
 @dataclass(frozen=True)
 class RustConfiguration:
-    """Rendered Rust configuration files."""
+    """Rendered Rust configuration files.
+
+    Attributes
+    ----------
+    dev_target : str
+        Development target triple.
+    cargo_config : str
+        Rendered Cargo configuration.
+    makefile : str
+        Generated Make targets.
+    rust_toolchain : str
+        Pinned Rust toolchain and components.
+    """
 
     dev_target: str
     cargo_config: str
@@ -367,7 +379,19 @@ class RustConfiguration:
 
 @dataclass(frozen=True)
 class RustWorkflows:
-    """Rendered workflows that compile Rust."""
+    """Rendered workflows that compile Rust.
+
+    Attributes
+    ----------
+    ci_workflow : str
+        Continuous integration workflow.
+    coverage_main_workflow : str
+        Coverage upload workflow.
+    audit_workflow : str
+        Dependency audit workflow.
+    release_workflow : str | None
+        Release workflow, or None when no workflow was rendered.
+    """
 
     ci_workflow: str
     coverage_main_workflow: str
@@ -377,7 +401,25 @@ class RustWorkflows:
 
 @dataclass(frozen=True)
 class PoloniusDocumentation:
-    """Rendered documentation surfaces that describe Polonius."""
+    """Rendered documentation surfaces that describe Polonius.
+
+    Attributes
+    ----------
+    agents : str
+        Contents of AGENTS.md.
+    readme : str
+        Contents of README.md.
+    docs_contents : str
+        Contents of docs/contents.md.
+    repository_layout : str
+        Contents of docs/repository-layout.md.
+    developers_guide : str
+        Contents of docs/developers-guide.md.
+    users_guide : str
+        Contents of docs/users-guide.md.
+    polonius_doc : str | None
+        Polonius guide, or None when the guide is absent.
+    """
 
     agents: str
     readme: str
@@ -395,7 +437,24 @@ def assert_polonius_toolchain_contracts(
     workflows: RustWorkflows,
     documentation: PoloniusDocumentation,
 ) -> None:
-    """Assert Polonius selection across configuration, workflows and guidance."""
+    """Assert Polonius selection across configuration, workflows and guidance.
+
+    Parameters
+    ----------
+    enabled : bool
+        Whether the rendered project should document Polonius.
+    configuration : RustConfiguration
+        Target and build settings to check.
+    workflows : RustWorkflows
+        Workflow definitions for each generated build route.
+    documentation : PoloniusDocumentation
+        Contributor and user guidance for the selected mode.
+
+    Raises
+    ------
+    AssertionError
+        If a rendered file violates the expected toolchain or guidance contract.
+    """
     _assert_build_configuration(
         configuration, workflows, enabled=enabled, dev_target=configuration.dev_target
     )
@@ -448,19 +507,29 @@ def _assert_polonius_documentation(
 ) -> None:
     """Assert enabled and disabled modes agree across all guidance surfaces."""
     if enabled:
-        assert "Polonius alpha" in rust_toolchain
-        assert documentation.polonius_doc is not None
-        assert POLONIUS_DEFAULT_NIGHTLY in documentation.polonius_doc
-        assert "+stable" in documentation.polonius_doc
+        assert "Polonius alpha" in rust_toolchain, (
+            "rust-toolchain.toml must explain the Polonius alpha default"
+        )
+        assert documentation.polonius_doc is not None, "missing docs/polonius.md"
+        assert POLONIUS_DEFAULT_NIGHTLY in documentation.polonius_doc, (
+            f"docs/polonius.md must identify nightly {POLONIUS_DEFAULT_NIGHTLY}"
+        )
+        assert "+stable" in documentation.polonius_doc, (
+            "docs/polonius.md must describe the +stable fallback"
+        )
     else:
-        assert "Polonius" not in rust_toolchain
-        assert documentation.polonius_doc is None
-    for surface in (
-        documentation.agents,
-        documentation.readme,
-        documentation.docs_contents,
-        documentation.repository_layout,
-        documentation.developers_guide,
-        documentation.users_guide,
+        assert "Polonius" not in rust_toolchain, (
+            "rust-toolchain.toml must omit Polonius guidance when disabled"
+        )
+        assert documentation.polonius_doc is None, "unexpected docs/polonius.md"
+    for filename, surface in (
+        ("AGENTS.md", documentation.agents),
+        ("README.md", documentation.readme),
+        ("docs/contents.md", documentation.docs_contents),
+        ("docs/repository-layout.md", documentation.repository_layout),
+        ("docs/developers-guide.md", documentation.developers_guide),
+        ("docs/users-guide.md", documentation.users_guide),
     ):
-        assert ("Polonius" in surface) == enabled
+        assert ("Polonius" in surface) == enabled, (
+            f"{filename} has inconsistent Polonius guidance for {enabled=}"
+        )

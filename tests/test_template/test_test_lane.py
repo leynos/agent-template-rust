@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from pytest_copier.plugin import CopierFixture
 
@@ -188,7 +189,7 @@ def test_rendered_nextest_configuration_bounds_test_execution(
     _assert_compile_target_selection(project.path, config)
 
 
-def _assert_compile_target_selection(project: Path, config: dict) -> None:
+def _assert_compile_target_selection(project: Path, config: dict[str, Any]) -> None:
     """Assert compile target selection leaves ordinary profiles unrestricted."""
     active_lines = [
         line
