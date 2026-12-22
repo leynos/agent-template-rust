@@ -49,6 +49,33 @@ It is informational and does not gate pull requests. Dependabot keeps its
 pinned reusable-workflow SHA current. See the user guide's "Scheduled Mutation
 Testing" section for behaviour, and promote surviving mutants into new tests.
 
+## Comments, issue tracking, and lint exceptions
+
+Use actionable markers such as `TODO(#<local-issue>)` and
+`FIXME(#<local-issue>)` only for outstanding work. Reuse an open issue in the
+generated project's own tracker. If the blocker is external, the local issue
+must link upstream, explain its impact and affected versions, and record the
+conditions for retiring the workaround.
+
+Review outstanding markers when changing the affected code or upgrading
+dependencies. An upstream fix being merged, released, and usable within the
+supported dependency and toolchain ranges are distinct events. Retain the local
+issue while the workaround is still necessary, even if upstream has closed its
+issue. Remove obsolete markers once the corresponding work has landed; if the
+local issue is closed or superseded but the work remains, reconcile the tracker.
+
+For Rust lints, first address the cause. Prefer an item-scoped
+`#[expect(lint, reason = "...")]` with a specific justification. An
+intentional, enduring exception needs a reason, not a `TODO` or `FIXME`. A
+temporary exception must also reference an open local issue in its reason. Use
+`#[allow(lint, reason = "...")]` only when a verified macro or toolchain
+limitation prevents an expectation; keep it narrowly scoped. Do not relax
+correctness or safety checks merely to pass a gate.
+
+Retain required module and public API documentation, safety justifications, and
+irreducible design rationale. Deleting a compensatory comment does not resolve
+the implementation deficiency it describes.
+
 ## Tooling
 
 {% if enable_polonius -%}

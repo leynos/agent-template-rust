@@ -572,10 +572,13 @@ When using `#[once]`, there are critical warnings:
 2. **Functional Limitations:** `#[once]` fixtures cannot be `async` functions
    and cannot be generic functions (neither with generic type parameters nor
    using `impl Trait` in arguments or return types).
-3. **Attribute Propagation:** `rstest` macros currently drop `#[expect]`
-   attributes from fixtures and test functions. If a test relies on a lint
-   expectation, use `#[allow]` instead and note the workaround in a comment
-   referencing this upstream limitation.
+3. **Attribute Propagation:** If a supported `rstest` version drops `#[expect]`
+   attributes from fixtures or test functions, reproduce the limitation before
+   choosing a workaround. Prefer correcting the code or moving the expectation
+   to a suitable helper. If this is insufficient, use a narrowly scoped
+   `#[allow(lint, reason = "...")]` as a last resort. Track its removal in an
+   open local issue that links upstream and records the version conditions for
+   restoring `#[expect]`. Recheck the workaround on dependency upgrades.
 
 The "never dropped" behaviour arises because `rstest` typically creates a
 `static` variable to hold the result of the `#[once]` fixture. `static`
