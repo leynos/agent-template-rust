@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import os
 import platform
+import tomllib
 from pathlib import Path
 
 import pytest
-import tomllib
 from pytest_copier.plugin import CopierFixture
 
 from tests.helpers.build_tool_sandbox import (
