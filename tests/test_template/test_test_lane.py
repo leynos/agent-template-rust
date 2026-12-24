@@ -168,18 +168,9 @@ def test_rendered_nextest_configuration_bounds_test_execution(
     assert any(
         override.get("test-group") == "nested-cargo" for override in ui_overrides
     ), "expected compile-time tests to share the serialized nested-Cargo group"
-    compile_timeouts = [
-        override["slow-timeout"]
-        for override in ui_overrides
-        if "slow-timeout" in override
-    ]
-    assert compile_timeouts and compile_timeouts[0]["period"] == "600s", (
-        "expected compile-time tests to tolerate nested compiler invocations "
-        "that wait on the package-cache lock and compiler admission"
-    )
-    assert compile_timeouts[0]["terminate-after"] >= 2, (
-        "expected the widened period to apply more than once before "
-        "terminating a nested build"
+    assert not any("slow-timeout" in override for override in ui_overrides), (
+        "expected compile-time tests to keep the ordinary time limit, because "
+        "the warm-up has already paid for their cold builds"
     )
     assert "default-filter" not in default, (
         "nextest validates every profile's filter when it loads the "
@@ -303,6 +294,13 @@ def test_default_and_coverage_runs_leave_compile_targets_to_the_ui_lane(
     )
     assert "accepts_the_supported_shape" in _output(ui_run), (
         f"expected the UI lane to run the trybuild target\noutput:\n{_output(ui_run)}"
+    )
+    assert "test accepts_the_supported_shape ..." in ui_run.stdout, (
+        "expected the UI lane to run the target once, untimed, under cargo test "
+        f"before nextest times it\noutput:\n{_output(ui_run)}"
+    )
+    assert "accepts_the_supported_shape" in ui_run.stderr, (
+        f"expected nextest to run the target too\noutput:\n{_output(ui_run)}"
     )
 
     makefile = read_generated_text(project / "Makefile")
