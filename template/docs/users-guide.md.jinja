@@ -122,8 +122,9 @@ The generated `Makefile` exposes these public targets:
   to the UI lane; the `cargo test` fallback has no filter syntax and runs them
   as ordinary tests.
 - `make test-ui` runs compile-time contract targets named
-  `tests/compile_*.rs`, or reports an intentional no-op when there are none.
-  With nextest, `make test` and `make coverage` exclude those targets when they
+  `tests/compile_*.rs`, or reports an intentional no-op when there are none. It
+  runs `make test-ui-warmup` first, so a cold nested build is never timed. With
+  nextest, `make test` and `make coverage` exclude those targets when they
   exist, and `make all` runs this lane, so the comprehensive gate still covers
   them. The hosted coverage job deselects them in the project's nextest profile
   after the UI lane, so their nested Cargo builds are never instrumented and

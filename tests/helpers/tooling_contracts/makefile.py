@@ -33,6 +33,7 @@ def _assert_makefile_contracts(makefile: str) -> None:
         "spelling",
         "test",
         "test-ui",
+        "test-ui-warmup",
         "test-workflow-contracts",
         "typecheck",
     ]:
@@ -175,7 +176,8 @@ def _assert_makefile_contracts(makefile: str) -> None:
     ), "expected generated development flags to compose codegen and linker flags"
     preflights = {
         "test": "check-build-tools",
-        "test-ui": "check-build-tools",
+        "test-ui": "test-ui-warmup",
+        "test-ui-warmup": "check-build-tools",
         "typecheck": "check-build-tools",
         "lint": "check-build-tools",
         "coverage": "check-coverage-tools",

@@ -221,7 +221,8 @@ The generated `Makefile` exposes these public targets:
   in the separate all-feature workspace doctest run. `.config/nextest.toml`
   bounds each test and the whole run, and serializes compiler-spawning tests.
 - `make test-ui` runs compile-time contract targets named `tests/compile_*.rs`,
-  or reports an intentional no-op when there are none.
+  or reports an intentional no-op when there are none. It runs
+  `make test-ui-warmup` first, so a cold nested build is never timed.
 - `make test-workflow-contracts` runs the pinned shared CV-005 checker over the
   repository, using the selection in `.github/cv005.toml`.
 - `make install-build-tools` installs the pinned `mold` release, verified

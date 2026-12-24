@@ -15,12 +15,15 @@ available. `.config/nextest.toml` bounds every run with a slow-test and global
 timeout and serializes compiler-spawning tests in a `nested-cargo` group.
 `make test-ui` runs compile-time contract targets named `tests/compile_*.rs`
 and reports an intentional no-op when the project has none; `make all` includes
-the lane. The default run excludes those targets when they exist, because each
-one builds a nested Cargo project that only the UI lane should run; nextest
-rejects a filter that names no binary, so the exclusion is added only when a
-target is discovered. Without nextest, `cargo test` cannot express the filter,
-so `make test` and `make coverage` run the compile-time targets as ordinary
-tests. With nextest, `make coverage` passes the same filter to
+the lane. It depends on `make test-ui-warmup`, which runs the same targets once
+without a time limit. Their nested builds fill a target directory of their own
+only when a test runs, so this keeps a cold build out of the timed run. The
+default run excludes those targets when they exist, because each one builds a
+nested Cargo project that only the UI lane should run; nextest rejects a filter
+that names no binary, so the exclusion is added only when a target is
+discovered. Without nextest, `cargo test` cannot express the filter, so
+`make test` and `make coverage` run the compile-time targets as ordinary tests.
+With nextest, `make coverage` passes the same filter to
 `cargo llvm-cov nextest`. The shared CI coverage action accepts no test filter,
 so its caller runs the UI lane first and then has
 `scripts/exclude-ui-targets.sh` add the same filter to the project's nextest
@@ -29,8 +32,7 @@ coverage and would bypass the serialized group. The targets stay in the crate,
 so an explicit `[[test]]` declaration keeps pointing at an existing file.
 `make check-fmt` verifies Rust formatting with `cargo fmt --all -- --check` and
 Markdown formatting with
-`mdtablefix --check --git --include-untracked --wrap --renumber
---breaks --ellipsis --fences`;
+`mdtablefix --check --git --include-untracked --wrap --renumber --breaks --ellipsis --fences`;
 `make fmt` applies the same selection in place and formats Rust sources with
 nightly `rustfmt`. The Markdown selection is Git-aware, so ignored files stay
 untouched and untracked non-ignored files are formatted. `make typecheck`
