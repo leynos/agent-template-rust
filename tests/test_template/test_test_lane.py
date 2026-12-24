@@ -223,6 +223,10 @@ def test_rendered_test_ui_lane_selects_compile_targets(
         "expected the UI lane to report an intentional no-op\n"
         f"output:\n{_output(empty)}"
     )
+    assert "test result:" not in _output(empty), (
+        "expected the warm-up not to fall through to the ordinary tests\n"
+        f"output:\n{_output(empty)}"
+    )
 
     target.write_text(PASSING_UI_TEST, encoding="utf-8")
     accepted = _run_make(project.path, "test-ui")
@@ -256,6 +260,48 @@ def test_rendered_test_ui_lane_selects_compile_targets(
     assert "compile_accept" in _output(rejected), (
         "expected the UI lane failure to identify the failing target\n"
         f"output:\n{_output(rejected)}"
+    )
+    assert "Nextest run" in _output(accepted), (
+        f"expected nextest to announce its run\noutput:\n{_output(accepted)}"
+    )
+    assert "Nextest run" not in _output(rejected), (
+        "expected a failed warm-up to stop the lane before the timed run\n"
+        f"output:\n{_output(rejected)}"
+    )
+
+
+def test_warm_up_builds_what_the_timed_run_needs(
+    tmp_path: Path, copier: CopierFixture
+) -> None:
+    """The warm-up and the timed run differ only in the test runner they use."""
+    project = render_project(
+        tmp_path,
+        copier,
+        project_name="WarmUpExample",
+        package_name="warm_up_example",
+    )
+    (project / "tests" / "compile_accept.rs").write_text(
+        PASSING_UI_TEST, encoding="utf-8"
+    )
+
+    plan = _run_make(project.path, "test-ui", "--dry-run", "CARGO=cargo")
+
+    commands = re.findall(
+        r"(PATH=.*) cargo (nextest run --profile ui|test) (.*--test compile_accept)",
+        plan.stdout,
+    )
+    runners = [runner for _, runner, _ in commands]
+    assert runners == ["test", "nextest run --profile ui"], (
+        f"expected an untimed run, then the timed one\noutput:\n{_output(plan)}"
+    )
+    (warm_env, _, warm_flags), (lane_env, _, lane_flags) = commands
+    assert "RUSTFLAGS=" in lane_env, "expected the lane to set its compiler flags"
+    assert warm_env == lane_env, (
+        "expected both runs to use the same tools and compiler flags, or the "
+        "warm-up fills a different build"
+    )
+    assert warm_flags.replace("--no-fail-fast ", "") == lane_flags, (
+        "expected both runs to select the same features and targets"
     )
 
 
