@@ -12,19 +12,19 @@ strict yamllint, `make lint-actions` lints rendered GitHub Actions workflows,
 and `make lint-shell` checks the scripts under `scripts/`.
 `.github/actionlint.yaml` declares the `ubicloud-*` self-hosted runner labels.
 `make test` prefers `cargo nextest run` and falls back to `cargo test` when
-cargo-nextest is not available. `.config/nextest.toml` bounds every run with a slow-test and global
-timeout and serializes compiler-spawning tests in a `nested-cargo` group.
-`make test-ui` runs compile-time contract targets named `tests/compile_*.rs`
-and reports an intentional no-op when the project has none; `make all` includes
-the lane. It depends on `make test-ui-warmup`, which runs the same targets once
-without a time limit. Their nested builds fill a target directory of their own
-only when a test runs, so this keeps a cold build out of the timed run. The
-default run excludes those targets when they exist, because each one builds a
-nested Cargo project that only the UI lane should run; nextest rejects a filter
-that names no binary, so the exclusion is added only when a target is
-discovered. Without nextest, `cargo test` cannot express the filter, so
-`make test` and `make coverage` run the compile-time targets as ordinary tests.
-With nextest, `make coverage` passes the same filter to
+cargo-nextest is not available. `.config/nextest.toml` bounds every run with a
+slow-test and global timeout and serializes compiler-spawning tests in a
+`nested-cargo` group. `make test-ui` runs compile-time contract targets named
+`tests/compile_*.rs` and reports an intentional no-op when the project has none;
+`make all` includes the lane. It depends on `make test-ui-warmup`, which runs
+the same targets once without a time limit. Their nested builds fill a target
+directory of their own only when a test runs, so this keeps a cold build out of
+the timed run. The default run excludes those targets when they exist, because
+each one builds a nested Cargo project that only the UI lane should run;
+nextest rejects a filter that names no binary, so the exclusion is added only
+when a target is discovered. Without nextest, `cargo test` cannot express the
+filter, so `make test` and `make coverage` run the compile-time targets as
+ordinary tests. With nextest, `make coverage` passes the same filter to
 `cargo llvm-cov nextest`. The shared CI coverage action accepts no test filter,
 so its caller runs the UI lane first and then has
 `scripts/exclude-ui-targets.sh` add the same filter to the project's nextest
