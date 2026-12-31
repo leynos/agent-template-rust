@@ -17,7 +17,6 @@ from tests.helpers.generated_files import (
 # flag must stay out of every rendered compile path.
 POLONIUS_FLAG = "-Zpolonius=next"
 POLONIUS_DEFAULT_NIGHTLY = "2026-08-06"
-RUSTFLAGS_PASSTHROUGH_REVISION = "1123a35f1cc7810f65bfffa5ea4c8b981d6c0090"
 _SETUP_RUST_USES_RE = re.compile(
     r"^leynos/shared-actions/\.github/actions/setup-rust@[0-9a-f]{40}$"
 )
@@ -253,10 +252,13 @@ def _assert_coverage_workflow(workflow: str, job_name: str, *, enabled: bool) ->
     )
 
 
-def _assert_shared_action_passthrough_revision(
-    workflow: str, workflow_name: str
-) -> None:
-    """Assert affected shared-action refs include the rustflags capability."""
+def _assert_setup_rust_pinned(workflow: str, workflow_name: str) -> None:
+    """Assert setup-rust refs name a full commit SHA.
+
+    Lower bound: the action's ``rustflags`` input first appears in
+    leynos/shared-actions 47b337e4f230b591891656534d4ffad868131740, and older
+    revisions silently drop it.
+    """
     references = [
         match.group("reference")
         for match in _SHARED_ACTION_USES_RE.finditer(workflow)
@@ -266,12 +268,11 @@ def _assert_shared_action_passthrough_revision(
     unexpected = [
         reference
         for reference in references
-        if not reference.endswith(f"@{RUSTFLAGS_PASSTHROUGH_REVISION}")
+        if not _SETUP_RUST_USES_RE.fullmatch(reference)
     ]
     assert not unexpected, (
-        f"expected {workflow_name} shared-action references to use rustflags "
-        f"passthrough revision {RUSTFLAGS_PASSTHROUGH_REVISION!r}, "
-        f"got {unexpected!r}"
+        f"expected {workflow_name} setup-rust references pinned to a full commit "
+        f"SHA, got {unexpected!r}"
     )
 
 
@@ -481,21 +482,17 @@ def _assert_build_configuration(
     )
     _assert_rust_setup_log(workflows.ci_workflow, "build-test")
     _assert_rust_setup_log(workflows.coverage_main_workflow, "coverage-upload")
-    _assert_shared_action_passthrough_revision(workflows.ci_workflow, "CI workflow")
-    _assert_shared_action_passthrough_revision(
+    _assert_setup_rust_pinned(workflows.ci_workflow, "CI workflow")
+    _assert_setup_rust_pinned(
         workflows.coverage_main_workflow, "coverage-main workflow"
     )
-    _assert_shared_action_passthrough_revision(
-        workflows.audit_workflow, "audit workflow"
-    )
+    _assert_setup_rust_pinned(workflows.audit_workflow, "audit workflow")
     _assert_coverage_workflow(workflows.ci_workflow, "build-test", enabled=enabled)
     _assert_coverage_workflow(
         workflows.coverage_main_workflow, "coverage-upload", enabled=enabled
     )
     if workflows.release_workflow is not None:
-        _assert_shared_action_passthrough_revision(
-            workflows.release_workflow, "release workflow"
-        )
+        _assert_setup_rust_pinned(workflows.release_workflow, "release workflow")
         _assert_release_workflow(workflows.release_workflow, enabled=enabled)
 
 
