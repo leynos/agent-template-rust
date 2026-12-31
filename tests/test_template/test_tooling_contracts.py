@@ -31,8 +31,8 @@ from tests.helpers.tooling_contracts.polonius import (
     RustWorkflows,
     _assert_coverage_workflow,
     _assert_release_workflow,
+    _assert_setup_rust_pinned,
     _assert_setup_rust_rustflags,
-    _assert_shared_action_passthrough_revision,
 )
 from tests.helpers.tooling_contracts.workflows import _assert_ci_workflow_contracts
 
@@ -57,17 +57,14 @@ POLONIUS_RENDER_CASES = tuple(
         "release workflow",
     ],
 )
-def test_polonius_contract_rejects_stale_shared_action_revision(
+def test_polonius_contract_rejects_mutable_shared_action_reference(
     workflow_name: str,
 ) -> None:
-    """Reject a shared action revision without the rustflags passthrough."""
-    workflow = (
-        "uses: leynos/shared-actions/.github/actions/setup-rust@"
-        "47b337e4f230b591891656534d4ffad868131740"
-    )
+    """Reject a shared action reference that is not a full commit SHA."""
+    workflow = "uses: leynos/shared-actions/.github/actions/setup-rust@main"
 
-    with pytest.raises(AssertionError, match="rustflags passthrough revision"):
-        _assert_shared_action_passthrough_revision(workflow, workflow_name)
+    with pytest.raises(AssertionError, match="pinned to a full commit SHA"):
+        _assert_setup_rust_pinned(workflow, workflow_name)
 
 
 def test_polonius_contract_allows_independent_shared_action_revision() -> None:
@@ -76,7 +73,7 @@ def test_polonius_contract_allows_independent_shared_action_revision() -> None:
 uses: leynos/shared-actions/.github/actions/generate-coverage@0000000000000000000000000000000000000000
 """
 
-    _assert_shared_action_passthrough_revision(workflow, "CI workflow")
+    _assert_setup_rust_pinned(workflow, "CI workflow")
 
 
 def test_polonius_contract_rejects_missing_setup_rustflags() -> None:

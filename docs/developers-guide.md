@@ -36,14 +36,14 @@ empty `RUSTFLAGS`. Both clear the thread and mold development flags, so
 released artefacts carry only the flags their source needs. The `rustflags`
 capability first appears in `leynos/shared-actions` revision
 `47b337e4f230b591891656534d4ffad868131740`; using an older revision silently
-drops the input, so the Polonius contract verifies that the changed action
-references use one capability-bearing revision. That revision is now
-`1123a35f1cc7810f65bfffa5ea4c8b981d6c0090`, which also carries the ratchet
-floor, the `install-mold` and `install-clang-lld` inputs and
-`mutation-cargo.yml`'s `install-clang-lld` forward, so generated CI, coverage
-and mutation workflows provision `clang`, `lld`, and `mold` through those
-inputs rather than an `apt-get` step. The inputs install the packages on Linux
-and fail the job unless the tools resolve on `PATH`; they set no linker flag, so
+drops the input. The Polonius contract requires the `setup-rust` references to
+be pinned to a full commit SHA; it cannot check ancestry, so do not move them
+behind that revision. The pinned revision must also carry the ratchet floor, the
+`install-mold` and `install-clang-lld` inputs and `mutation-cargo.yml`'s
+`install-clang-lld` forward, so generated CI, coverage and mutation workflows
+provision `clang`, `lld`, and `mold` through those inputs rather than an
+`apt-get` step. The inputs install the packages on Linux and fail the job
+unless the tools resolve on `PATH`; they set no linker flag, so
 `.cargo/config.toml` and the coverage environment still choose the linker.
 
 The parent CI workflows run on GitHub-hosted runners, where the shared
@@ -202,7 +202,7 @@ and doctests, so the pull request job stays the project's only test execution.
 The shared coverage action's ratchet baseline does not name the coverage scope,
 so the first main run after the update compares the wider measurement with the
 baseline stored from the narrower one. The rendered workflows pin the action at
-shared-actions `1123a35f`, which includes the ratchet floor
+a shared-actions revision that includes the ratchet floor
 ([leynos/shared-actions#695](https://github.com/leynos/shared-actions/pull/695)):
 a baseline above 85% fails only when the measurement is below 85% (a drop of
 more than one point that stays at or above 85% passes with a warning, and the
