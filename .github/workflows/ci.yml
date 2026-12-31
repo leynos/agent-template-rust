@@ -73,10 +73,7 @@ jobs:
           uv tool install mbake
       - name: Install Whitaker
         uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2
-      - name: Lint YAML and workflows
-        run: |
-          set -euo pipefail
-          make lint-yaml
-          make lint-actions
+      - name: Lint
+        run: make lint
       - name: Test
         run: make test

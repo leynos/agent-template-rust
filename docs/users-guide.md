@@ -215,6 +215,8 @@ The generated `Makefile` exposes these public targets:
 - `make lint-actions` runs actionlint, including shellcheck, over rendered
   workflows.
 - `make lint-shell` runs shellcheck over tracked scripts.
+- Generated projects carry `.github/actionlint.yaml`, which declares the
+  `ubicloud-*` self-hosted runner labels.
 - `make typecheck` type-checks the workspace without building.
 - `make test` runs `cargo nextest run` when cargo-nextest is installed and
   falls back to `cargo test` otherwise. It denies warnings in normal tests and
