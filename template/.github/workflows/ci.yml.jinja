@@ -88,7 +88,7 @@ jobs:
       # The shared action owns the installer version, its archive checksums,
       # the bootstrap cache and the no-source-fallback policy.
       - name: Install Whitaker
-        uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2
+        uses: leynos/shared-actions/.github/actions/install-whitaker@66f936f1cafbddc24cb19587aebdc7f4c8dbd555
       - name: Audit dependencies
         if: github.actor != 'dependabot[bot]'
         run: make audit
