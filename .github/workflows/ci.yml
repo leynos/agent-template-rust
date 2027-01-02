@@ -42,7 +42,7 @@ jobs:
           uvx --with copier copier copy --defaults --trust . "${project}"
           (cd "${project}" && cargo --version)
       - name: Install the YAML lint tools
-        uses: leynos/shared-actions/.github/actions/install-yaml-lint@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
+        uses: leynos/shared-actions/.github/actions/install-yaml-lint@3e21549e6c0408ab39c692fd46ab25e14cbc5071
       - name: Check spelling
         run: make spelling
       - name: Check docstring coverage
